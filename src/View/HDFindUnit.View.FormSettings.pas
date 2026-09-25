@@ -3,6 +3,23 @@
 interface
 
 uses
+{$IFDEF FPC}
+  Classes,
+  SysUtils,
+  IniFiles,
+  SyncObjs,
+  Forms,
+  Controls,
+  StdCtrls,
+  ExtCtrls,
+  ComCtrls,
+  Grids,
+  MaskEdit,
+  HDFindUnit.Controller.OTAUtils,
+  HDFindUnit.Model.Settings,
+  HDFindUnit.Model.Translation,
+  HDFindUnit.Model.Interf.Translation;
+{$ELSE}
   ToolsAPI,
   Data.DB,
   Datasnap.DBClient,
@@ -26,16 +43,26 @@ uses
   Vcl.Mask,
   Vcl.StdCtrls,
   Winapi.ShellAPI;
+{$ENDIF}
 
 type
   TfrmSettings = class(TForm)
     pgcMain: TPageControl;
     tsAutoImport: TTabSheet;
     chkAutoEnabled: TCheckBox;
+    grpAutoSettings: TGroupBox;
+{$IFDEF FPC}
+    grdAutoImport: TStringGrid;
+    btnAddAutoImport: TButton;
+    btnDeleteAutoImport: TButton;
+{$ELSE}
     grdAutoImport: TDBGrid;
     dtsAutoImport: TDataSource;
-    grpAutoSettings: TGroupBox;
     nvgAutoImport: TDBNavigator;
+    cdsAutoImport: TClientDataSet;
+    cdsAutoImportIDENTIFIER: TStringField;
+    cdsAutoImportUNIT: TStringField;
+{$ENDIF}
     tsGeneral: TTabSheet;
     grpGeneralSettings: TGroupBox;
     btn1: TButton;
@@ -53,9 +80,6 @@ type
     medtBreakUsesLineAtPosition: TMaskEdit;
     lblBreakLineAt: TLabel;
     chbGroupNonNameSpaceUnits: TCheckBox;
-    cdsAutoImport: TClientDataSet;
-    cdsAutoImportIDENTIFIER: TStringField;
-    cdsAutoImportUNIT: TStringField;
     btnCreateProjectConfiguration: TButton;
     tsUnusedUses: TTabSheet;
     mmoIgnoreUses: TMemo;
@@ -82,6 +106,10 @@ type
     procedure pgcMainChange(Sender: TObject);
     procedure btnCreateProjectConfigurationClick(Sender: TObject);
     procedure cbbLanguageChange(Sender: TObject);
+{$IFDEF FPC}
+    procedure btnAddAutoImportClick(Sender: TObject);
+    procedure btnDeleteAutoImportClick(Sender: TObject);
+{$ENDIF}
   private
     FSettings: TSettings;
     FMemorizedOpened: Boolean;
@@ -100,10 +128,20 @@ type
 implementation
 
 uses
+{$IFDEF FPC}
+  Dialogs,
+  LazIDEIntf,
+  LCLIntf;
+{$ELSE}
   Vcl.Dialogs,
   Winapi.Windows;
+{$ENDIF}
 
+{$IFDEF FPC}
+{$R *.lfm}
+{$ELSE}
 {$R *.dfm}
+{$ENDIF}
 
 procedure TfrmSettings.SaveSettings;
 begin
@@ -130,12 +168,21 @@ end;
 
 procedure TfrmSettings.btn1Click(Sender: TObject);
 begin
+{$IFDEF FPC}
+  OpenDocument(TSettings.SettingsFilePath);
+{$ELSE}
   ShellExecute(Handle, nil, PChar(TSettings.SettingsFilePath), nil, nil, SW_SHOWNORMAL)
+{$ENDIF}
 end;
 
 procedure TfrmSettings.btnCreateProjectConfigurationClick(Sender: TObject);
 begin
+{$IFDEF FPC}
+  if (LazarusIDE <> nil) and (LazarusIDE.ActiveProject <> nil) then
+    ShowMessage(LazarusIDE.ActiveProject.MainFile.Filename);
+{$ELSE}
   ShowMessage(GetCurrentProject.FileName);
+{$ENDIF}
 end;
 
 procedure TfrmSettings.cbbLanguageChange(Sender: TObject);
@@ -241,7 +288,11 @@ begin
   Label2.Caption := Translation.GetSettingsImportNotUsed;
   Label4.Caption := Translation.GetSettingsDCUNoAccess;
   Label5.Caption := Translation.GetSettingsDCPDistributed;
+{$IFDEF FPC}
+  Shape3.Brush.Color := $0099E9FF;
+{$ELSE}
   Shape3.Brush.Color := RFUWarningColor;
+{$ENDIF}
   grpSearchAlgorithm.Caption := Translation.GetSettingsMatchAlgorithm;
   chkMemorize.Caption := Translation.GetSettingsRememberChoices;
   chkOrganizeUses.Caption := Translation.GetSettingsOrganizeUses;
@@ -257,6 +308,64 @@ begin
   FSettings.Free;
 end;
 
+{$IFDEF FPC}
+procedure TfrmSettings.InsertAutoImportInDataSet;
+var
+  Values: TStrings;
+  I: Integer;
+begin
+  FMemorizedOpened := True;
+  Values := FSettings.AutoImportValue;
+  try
+    if Values = nil then
+      Exit;
+
+    grdAutoImport.RowCount := Values.Count + 1;
+    grdAutoImport.Cells[0, 0] := 'IDENTIFIER';
+    grdAutoImport.Cells[1, 0] := 'UNIT';
+    for I := 0 to Values.Count - 1 do begin
+      grdAutoImport.Cells[0, I + 1] := Values.Names[I];
+      grdAutoImport.Cells[1, I + 1] := Values.ValueFromIndex[I];
+    end;
+  finally
+    Values.Free;
+  end;
+end;
+
+procedure TfrmSettings.InsertDataSetInAutoImport;
+var
+  Values: TStrings;
+  I: Integer;
+begin
+  if not FMemorizedOpened then
+    Exit;
+
+  Values := TStringList.Create;
+  try
+    for I := 1 to grdAutoImport.RowCount - 1 do
+      if grdAutoImport.Cells[0, I] <> '' then
+        Values.Values[UpperCase(grdAutoImport.Cells[0, I])] := grdAutoImport.Cells[1, I];
+    FSettings.AutoImportValue := Values;
+  finally
+    Values.Free;
+  end;
+end;
+
+procedure TfrmSettings.btnAddAutoImportClick(Sender: TObject);
+begin
+  if not FMemorizedOpened then
+    InsertAutoImportInDataSet;
+  grdAutoImport.RowCount := grdAutoImport.RowCount + 1;
+end;
+
+procedure TfrmSettings.btnDeleteAutoImportClick(Sender: TObject);
+begin
+  if grdAutoImport.Row <= 0 then
+    Exit;
+  grdAutoImport.DeleteRow(grdAutoImport.Row);
+end;
+
+{$ELSE}
 procedure TfrmSettings.InsertAutoImportInDataSet;
 var
   Values: TStrings;
@@ -309,13 +418,18 @@ begin
     Values.Free;
   end;
 end;
+{$ENDIF}
 
 procedure TfrmSettings.lblLinkClick(Sender: TObject);
 var
   Link: string;
 begin
   Link := 'https://github.com/rfrezino/RFindUnit';
+{$IFDEF FPC}
+  OpenDocument(Link);
+{$ELSE}
   ShellExecute(Application.Handle, PChar('open'), PChar(Link), nil, nil, SW_SHOW);
+{$ENDIF}
 end;
 
 procedure TfrmSettings.pgcMainChange(Sender: TObject);
