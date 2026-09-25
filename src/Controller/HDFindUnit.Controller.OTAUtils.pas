@@ -217,11 +217,17 @@ begin
     if FileName = '' then
       Continue;
 
+    if not ((FileName[1] = '\')
+        or ((Length(FileName) >= 2) and (UpCase(FileName[1]) in ['A'..'Z']) and (FileName[2] = ':'))) then
+      FileName := ExpandFileName(IncludeTrailingPathDelimiter(CurProject.Directory) + FileName);
+
+    if not FileExists(FileName) then begin
+      Logger.Debug('GetAllFilesFromProjectGroup: skipping non-existent %s (unsaved project file?)', [FileName]);
+      Continue;
+    end;
+
     FileInfo.Path := FileName;
-    if FileExists(FileName) then
-      FileInfo.LastAccess := FileAge(FileName)
-    else
-      FileInfo.LastAccess := 0;
+    FileInfo.LastAccess := FileAge(FileName);
     Result.AddOrSetValue(FileInfo.Path, FileInfo);
   end;
 end;
@@ -367,17 +373,17 @@ end;
 {$ELSE}
 procedure GetLibraryPath(Paths: TStrings; PlatformName: string);
 const
-  Candidates: array[0..2] of string = (
-    'C:\lazarus\lcl',
-    'C:\lazarus\fpc\3.2.2\source\rtl',
-    'C:\lazarus\fpc\3.2.2\source\packages'
-  );
+  FallbackLCL: string = 'C:\lazarus\lcl';
 var
-  I: Integer;
+  IDEDir: string;
+  LCLDir: string;
 begin
-  for I := Low(Candidates) to High(Candidates) do
-    if DirectoryExists(Candidates[I]) then
-      Paths.Add(Candidates[I]);
+  IDEDir := ExtractFilePath(ParamStr(0));
+  LCLDir := IncludeTrailingPathDelimiter(IDEDir) + 'lcl';
+  if DirectoryExists(LCLDir) then
+    Paths.Add(LCLDir)
+  else if DirectoryExists(FallbackLCL) then
+    Paths.Add(FallbackLCL);
 end;
 {$ENDIF}
 

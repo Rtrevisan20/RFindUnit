@@ -233,7 +233,7 @@ begin
     if not DirectoryExists(FDirectoriesPath[Index]) then
       Exit;
 
-    PasFiles := GetAllPasFilesFromPath(FDirectoriesPath[Index]);
+    PasFiles := {$IFDEF FPC}GetAllPasFilesFromPathRecursive{$ELSE}GetAllPasFilesFromPath{$ENDIF}(FDirectoriesPath[Index]);
     try
       for PasFile in PasFiles.Values do
         ResultList.Add(PasFile);
@@ -317,7 +317,11 @@ begin
       Item.LastModification := ItemsToParser[Index].LastAccess;
       Item.FilePath := ItemsToParser[Index].Path;
       ResultList.Add(Item);
-    end;
+    end
+{$IFDEF FPC}
+    else
+      Logger.Debug('TParserWorker.ParseFiles[no result]: %s', [ItemsToParser[Index].Path]);
+{$ENDIF}
   except
     on e: exception do begin
       Logger.Error('TParserWorker.ParseFiles[%s]: %s', [Step, e.Message]);
@@ -380,6 +384,8 @@ begin
         ItemsToParser.Add(CurFileInfo);
     end;
 
+    Logger.Debug('TParserWorker.ParseFiles: total to parse = %d', [ItemsToParser.Count]);
+
     {$IFDEF FPC}
     for I := 0 to ItemsToParser.Count - 1 do
       ParseFileFromList(I, ItemsToParser, ResultList);
@@ -399,7 +405,7 @@ begin
       FFindUnits.Add(PasValue.FilePath, PasValue);
     end;
 
-    Logger.Debug('TParserWorker.ParseFiles: Finished.');
+    Logger.Debug('TParserWorker.ParseFiles: Finished. total units parsed = %d', [FFindUnits.Count]);
 
     ResultList.Free;
   finally

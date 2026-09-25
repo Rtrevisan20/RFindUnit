@@ -355,13 +355,41 @@ begin
 end;
 
 function GetAllPasFilesFromPath(const Path: string): TDictionary<string, TFileInfo>;
+{$IFDEF FPC}
+var
+  PpFiles: TDictionary<string, TFileInfo>;
+  FileInfo: TFileInfo;
+{$ENDIF}
 begin
   Result := GetAllFilesFromPath(Path, '*.pas');
+{$IFDEF FPC}
+  PpFiles := GetAllFilesFromPath(Path, '*.pp');
+  try
+    for FileInfo in PpFiles.Values do
+      Result.AddOrSetValue(FileInfo.Path, FileInfo);
+  finally
+    PpFiles.Free;
+  end;
+{$ENDIF}
 end;
 
 function GetAllPasFilesFromPathRecursive(const Path: string): TDictionary<string, TFileInfo>;
+{$IFDEF FPC}
+var
+  PpFiles: TDictionary<string, TFileInfo>;
+  FileInfo: TFileInfo;
+{$ENDIF}
 begin
   Result := GetAllFilesFromPathRecursive(Path, '*.pas');
+{$IFDEF FPC}
+  PpFiles := GetAllFilesFromPathRecursive(Path, '*.pp');
+  try
+    for FileInfo in PpFiles.Values do
+      Result.AddOrSetValue(FileInfo.Path, FileInfo);
+  finally
+    PpFiles.Free;
+  end;
+{$ENDIF}
 end;
 
 { TIncludeHandler }
