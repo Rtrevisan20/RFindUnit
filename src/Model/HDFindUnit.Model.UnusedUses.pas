@@ -11,12 +11,10 @@ uses
   HDFindUnit.Model.PasParser,
   HDFindUnit.Utils,
   SimpleParser.Lexer.Types,
-  System.Character,
-  System.Classes,
-  System.Diagnostics,
-  System.Generics.Collections,
-  System.StrUtils,
-  System.SysUtils,
+  Classes,
+  Generics.Collections,
+  StrUtils,
+  SysUtils,
   HDFindUnit.Model.Settings,
   HDFindUnit.Controller.Interf.EnvironmentController;
 
@@ -77,16 +75,49 @@ type
 implementation
 
 uses
+{$IFDEF FPC}
+  SyncObjs,
+  Windows,
+  HDFindUnit.Model.Header;
+{$ELSE}
   System.IOUtils,
   System.SyncObjs,
   Winapi.Windows,
   HDFindUnit.Model.Header;
+{$ENDIF}
+
+{$IFDEF FPC}
+type
+  TStopwatch = record
+  strict private
+    FElapsed: Int64;
+  public
+    class function StartNew: TStopwatch; static;
+    class function GetTickCount64Safe: Int64; static;
+    function ElapsedMilliseconds: Int64;
+  end;
+
+class function TStopwatch.GetTickCount64Safe: Int64;
+begin
+  Result := GetTickCount64;
+end;
+
+class function TStopwatch.StartNew: TStopwatch;
+begin
+  Result.FElapsed := GetTickCount64Safe;
+end;
+
+function TStopwatch.ElapsedMilliseconds: Int64;
+begin
+  Result := GetTickCount64Safe - FElapsed;
+end;
+{$ENDIF}
 
 var
   GNotIndexedCache: TDictionary<string, TUnusedErrorType>;
   GIdesourcePasNames: TDictionary<string, Boolean>;
   GIdesourceScanDone: Boolean;
-  GNotIndexedCacheLock: TCriticalSection;
+  GNotIndexedCacheLock: SyncObjs.TCriticalSection;
 
 type
   TCodeScanState = (csCode, csBraceComment, csParenComment);
@@ -148,7 +179,7 @@ var
 begin
   Result := False;
   for I := Low(FormInfraPrefixes) to High(FormInfraPrefixes) do
-    if UpperUnitName.StartsWith(FormInfraPrefixes[I]) then
+    if AnsiStartsStr(FormInfraPrefixes[I], UpperUnitName) then
       Exit(True);
 end;
 
@@ -274,7 +305,7 @@ begin
       begin
         // Enum items (e.g. "IdSSLOpenSSL.TIdSSLVersion.sslvSSLv2 - Enum item")
         // report the enum TYPE as ClassNameEx; compare against the VALUE instead
-        if not NewItem.EndsWith(' item') then
+        if not AnsiEndsStr(' item', NewItem) then
           Continue;
 
         EnumValue := NewItem;
@@ -287,7 +318,7 @@ begin
           Continue;
       end;
 
-      Result.AddOrSetValue(NewItem.ToUpper, NewItem);
+      Result.AddOrSetValue(UpperCase(NewItem), NewItem);
     end;
     Matches.Free;
   end;
@@ -343,13 +374,13 @@ begin
 
     HDFindUnit.Utils.GetUnitFromSearchSelection(Matches, UnitNameEx, ClassNameEx);
 
-    UpMatchs := UnitNameEx.ToUpper;
+    UpMatchs := UpperCase(UnitNameEx);
     AllPossibleMatches.AddOrSetValue(UpMatchs, UnitNameEx);
 
     for OptionalUses in FOptionalUsesPrefix do begin
       AllPossibleMatches.AddOrSetValue(OptionalUses + UpMatchs, Matches);
 
-      PrefixVariation := UpMatchs.Replace(OptionalUses, '');
+      PrefixVariation := StringReplace(UpMatchs, OptionalUses, '', [rfReplaceAll]);
       AllPossibleMatches.AddOrSetValue(PrefixVariation, UnitNameEx);
     end;
   end;
@@ -366,7 +397,7 @@ begin
 
         FoundNamespace := False;
         for MatchKey in AllPossibleMatches.Keys do
-          if MatchKey.StartsWith(UseFound.Key + '.') then
+          if AnsiStartsStr(UseFound.Key + '.', MatchKey) then
           begin
             FoundNamespace := True;
             Break;
@@ -446,14 +477,14 @@ begin
     else
       Continue;
 
-    if FetchType.Length <= 2 then
+    if Length(FetchType) <= 2 then
       Continue;
 
-    if FIgnoredTypes.ContainsKey(FetchType.ToUpper) then
+    if FIgnoredTypes.ContainsKey(UpperCase(FetchType)) then
       Continue;
 
-    if not FetchType.IsEmpty then
-      Result.AddOrSetValue(FetchType.ToUpper, FetchType);
+    if FetchType <> '' then
+      Result.AddOrSetValue(UpperCase(FetchType), FetchType);
   end;
 
   Logger.Debug('GetUsedTypes: %d types found from AST', [Result.Count]);
@@ -491,7 +522,7 @@ begin
       LineText := CleanPascalCodeLine(SourceLines[I], ScanState);
       TrimmedLine := Trim(LineText);
 
-      if TrimmedLine.IsEmpty then
+      if TrimmedLine = '' then
         Continue;
 
       if not InUsesSection then
@@ -585,7 +616,7 @@ begin
   for I := 0 to XmlFile.Count - 1 do begin
     Line := XmlFile[I];
 
-    if Line.Contains('<USES') then begin
+    if AnsiContainsStr(Line, '<USES') then begin
       Fetch(Line, 'begin_line="');
       UsesLine := Fetch(Line, '"');
       if FUsesStartLine = -1 then
@@ -618,12 +649,12 @@ begin
     UsesUnit.Collumn := StrToInt(Column);
     UsesUnit.Name := UsesName;
 
-    if FEnvControl.PasExists(UsesUnit.Name.ToUpper + '.pas') then
+    if FEnvControl.PasExists(UpperCase(UsesUnit.Name) + '.pas') then
       UsesUnit.UnusedType := uetUnused
     else
       UsesUnit.UnusedType := GetNotIndexedUnusedType(UsesUnit.Name);
 
-    Result.AddOrSetValue(UsesUnit.Name.ToUpper, UsesUnit);
+    Result.AddOrSetValue(UpperCase(UsesUnit.Name), UsesUnit);
   end;
   XmlFile.Free;
 end;
@@ -635,7 +666,7 @@ var
   DcuDir: string;
   SourceFile: string;
 begin
-  UpperName := UnitName.ToUpper;
+  UpperName := UpperCase(UnitName);
 
   GNotIndexedCacheLock.Acquire;
   try
@@ -646,7 +677,7 @@ begin
   end;
 
   Result := uetDcp;
-  BDSDir := GetEnvironmentVariable('BDS');
+  BDSDir := SysUtils.GetEnvironmentVariable('BDS');
   if BDSDir = '' then
   begin
     GNotIndexedCacheLock.Acquire;
@@ -665,16 +696,25 @@ begin
       Break;
     end;
 
-  if (Result = uetDcp) and TDirectory.Exists(BDSDir + '\source') then
+  if (Result = uetDcp) and DirectoryExists(BDSDir + '\source') then
   begin
     GNotIndexedCacheLock.Acquire;
     try
       if not GIdesourceScanDone then
       begin
+        {
+          Scans the IDE sources dir once (lazy). On Delphi the BDS source tree may
+          contain units that are not in the indexed library. On FPC the BDS env var
+          is empty so this block is never reached.
+        }
+{$IFDEF FPC}
+        GIdesourceScanDone := True;
+{$ELSE}
         for SourceFile in TDirectory.GetFiles(BDSDir + '\source', '*.pas', TSearchOption.soAllDirectories) do
           GIdesourcePasNames.AddOrSetValue(ExtractFileName(SourceFile).ToUpper, True);
         GIdesourceScanDone := True;
         Logger.Debug('GetNotIndexedUnusedType: IDE source scanned, %d files', [GIdesourcePasNames.Count]);
+{$ENDIF}
       end;
       if GIdesourcePasNames.ContainsKey(UpperName + '.PAS') then
         Result := uetNoPasFile;
@@ -881,7 +921,7 @@ begin
     begin
       HDFindUnit.Utils.GetUnitFromSearchSelection(Match, UnitNameEx, ClassNameEx);
       UpUnit := UpperCase(UnitNameEx);
-      if UpUnit.StartsWith('FIREDAC.PHYS.') and UpUnit.EndsWith('DEF') then
+      if AnsiStartsStr('FIREDAC.PHYS.', UpUnit) and AnsiEndsStr('DEF', UpUnit) then
       begin
         DriverUnit := Copy(UnitNameEx, 1, Length(UnitNameEx) - Length('Def'));
         if not FImplicitUsedUnits.ContainsKey(UpperCase(DriverUnit)) then
@@ -938,7 +978,7 @@ begin
 end;
 
 initialization
-  GNotIndexedCacheLock := TCriticalSection.Create;
+  GNotIndexedCacheLock := SyncObjs.TCriticalSection.Create;
   GNotIndexedCache := TDictionary<string, TUnusedErrorType>.Create;
   GIdesourcePasNames := TDictionary<string, Boolean>.Create;
   GIdesourceScanDone := False;

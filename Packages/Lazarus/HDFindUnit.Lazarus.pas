@@ -27,7 +27,9 @@ uses
   HDFindUnit.Model.ResultsImportanceCalculator, HDFindUnit.Model.AutoImport, 
   HDFindUnit.Controller.OTAUtils, HDFindUnit.Controller.EnvironmentController, 
   HDFindUnit.Model.FileEditor, HDFindUnit.Model.Worker, 
-  HDFindUnit.View.FormSearch, HDFindUnit.Controller.Lazarus, LazarusPackageIntf;
+  HDFindUnit.View.FormSearch, HDFindUnit.View.FormSettings, 
+  HDFindUnit.Controller.Lazarus, HDFindUnit.Model.UnusedUses, 
+  LazarusPackageIntf;
 
 implementation
 

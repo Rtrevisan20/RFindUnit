@@ -19,7 +19,7 @@
         <CompilerPath Value="$(CompPath)"/>
       </Other>
     </CompilerOptions>
-    <Files Count="54">
+    <Files Count="56">
       <Item1>
         <Filename Value="..\..\Thirdy\DelphiAST\DelphiAST.Consts.pas"/>
         <UnitName Value="DelphiAST.Consts"/>
@@ -233,10 +233,18 @@
         <UnitName Value="HDFindUnit.View.FormSearch"/>
       </Item53>
       <Item54>
+        <Filename Value="..\..\src\View\HDFindUnit.View.FormSettings.pas"/>
+        <UnitName Value="HDFindUnit.View.FormSettings"/>
+      </Item54>
+      <Item55>
         <Filename Value="..\..\src\Controller\HDFindUnit.Controller.Lazarus.pas"/>
         <UnitName Value="HDFindUnit.Controller.Lazarus"/>
         <HasRegisterProc Value="True"/>
-      </Item54>
+      </Item55>
+      <Item56>
+        <Filename Value="..\..\src\Model\HDFindUnit.Model.UnusedUses.pas"/>
+        <UnitName Value="HDFindUnit.Model.UnusedUses"/>
+      </Item56>
     </Files>
     <Type Value="DesignTime"/>
     <RequiredPkgs Count="3">
