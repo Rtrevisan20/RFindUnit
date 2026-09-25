@@ -284,18 +284,18 @@ uses
     Result := TStringStream.Create('');
   end;
 
-  procedure TStringStreamHelper.LoadFromFile(const FileName: string);
-  var
-    Strings: TStringList;
-  begin
-    Strings := TStringList.Create;
-    try
-      Strings.LoadFromFile(FileName);
-      Strings.SaveToStream(Self);
-    finally
-      FreeAndNil(Strings);
-    end;
+procedure TStringStreamHelper.LoadFromFile(const FileName: string);
+var
+  F: TFileStream;
+begin
+  F := TFileStream.Create(FileName, fmOpenRead or fmShareDenyWrite);
+  try
+    Self.Position := 0;
+    Self.CopyFrom(F, F.Size);
+  finally
+    F.Free;
   end;
+end;
 {$ENDIF}
 
 // do not use const strings here to prevent allocating new strings every time

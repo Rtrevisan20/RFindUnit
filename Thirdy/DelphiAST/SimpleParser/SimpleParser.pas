@@ -264,6 +264,7 @@ type
     procedure ClassForward; virtual;
     procedure ClassFunctionHeading; virtual;
     procedure ClassHelper; virtual;
+    procedure TypeHelper; virtual;
     procedure ClassHeritage; virtual;
     procedure ClassMemberList; virtual;
     procedure ClassMethodDirective; virtual;
@@ -694,13 +695,14 @@ begin
     Result := Self.Encoding.GetString(Bytes, 0, Size);
 {$ELSE}
 var
-  Encoding: TEncoding;
   Bytes: TBytes;
+  Sz: Integer;
 begin
-  Encoding := nil;
   Bytes := Self.Bytes;
-  TEncoding.GetBufferEncoding(Bytes, Encoding);
-  Result := Encoding.GetString(Bytes, Length(Encoding.GetPreamble), Size);
+  Sz := Size;
+  SetLength(Result, Sz);
+  if Sz > 0 then
+    Move(Bytes[0], Result[1], Sz);
 {$ENDIF}
 end;
 
@@ -3840,6 +3842,22 @@ begin
   TypeId;
 end;
 
+procedure TmwSimplePasPar.TypeHelper;
+begin
+  ExpectedEx(ptHelper);
+  if TokenID = ptRoundOpen then
+    ClassHeritage;
+  Expected(ptFor);
+  TypeId;
+
+  if TokenID = ptSemicolon then
+    Exit;
+
+  ClassMemberList;
+  Expected(ptEnd);
+  ClassTypeEnd;
+end;
+
 procedure TmwSimplePasPar.ClassHeritage;
 begin
   Expected(ptRoundOpen);
@@ -4557,6 +4575,8 @@ begin
     begin
       if ExID = ptReference then
         AnonymousMethodType
+      else if ExID = ptHelper then
+        TypeHelper
       else
         TypeKind;
     end;

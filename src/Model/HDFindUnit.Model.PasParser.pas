@@ -540,8 +540,9 @@ begin
     Step := 'GetFileLastModification';
     GetFileLastModification;
 
-    if not HaveInterfaceNode then
+    if not HaveInterfaceNode then begin
       Exit;
+    end;
 
     Step := 'GetTypeInformation';
     GetTypeInformation;
