@@ -21,8 +21,6 @@ type
     function GetUnitAddedToInterface(const UnitName: string): string;
     function GetUnitAddedToImplementation(const UnitName: string): string;
 
-    function GetDCUConfirmProcess: string;
-    function GetDCUConfirmMessage: string;
 
     function GetStatusReady: string;
     function GetStatusPreparing: string;
@@ -75,8 +73,6 @@ type
     function GetFormSearchAdd: string;
     function GetFormSearchSearchHint: string;
     function GetFormSearchRefresh: string;
-    function GetFormSearchProcessDCU: string;
-    function GetFormSearchDCUWarning: string;
     function GetFormSearchSearchLibraryPath: string;
     function GetFormSearchSearchProject: string;
     function GetFormSearchConfigure: string;
@@ -87,6 +83,10 @@ type
 
     function GetMenuTitle: string;
     function GetMenuForceRegister: string;
+    function GetMenuSearchUnit: string;
+    function GetMenuOrganizeUses: string;
+    function GetMenuUnusedUses: string;
+    function GetMenuImportMissingUnits: string;
   end;
 
 implementation

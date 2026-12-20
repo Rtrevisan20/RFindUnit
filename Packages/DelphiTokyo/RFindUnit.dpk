@@ -52,7 +52,6 @@ contains
   TransparentCanvas in '..\..\Thirdy\TransparentCanvas\TransparentCanvas.pas',
   HDFindUnit.View.FormMessage in '..\..\src\View\HDFindUnit.View.FormMessage.pas' {frmMessage},
   HDFindUnit.Model.DelphiVlcWrapper in '..\..\src\Model\HDFindUnit.Model.DelphiVlcWrapper.pas',
-  HDFindUnit.Model.DcuDecompiler in '..\..\src\Model\HDFindUnit.Model.DcuDecompiler.pas',
   HDFindUnit.View.FormSettings in '..\..\src\View\HDFindUnit.View.FormSettings.pas' {frmSettings},
   HDFindUnit.Model.AutoImport in '..\..\src\Model\HDFindUnit.Model.AutoImport.pas',
   HDFindUnit.Controller.CompilerInterceptor in '..\..\src\Controller\HDFindUnit.Controller.CompilerInterceptor.pas',

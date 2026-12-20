@@ -5,7 +5,6 @@ interface
 uses
   Log4Pascal,
 {$IFNDEF FPC}
-  HDFindUnit.Model.DcuDecompiler,
 {$ENDIF}
   HDFindUnit.Model.FileCache,
   HDFindUnit.Model.Header,
@@ -29,24 +28,21 @@ type
   TParserWorker = class(TObject)
   private
     FDirectoriesPath: TStringList;
+    FNonRecursivePaths: TStringList;
+    FRecursivePaths: TStringList;
     FPasFiles: TDictionary<string, TFileInfo>;
     FFindUnits: TUnits;
     FIncluder: IIncludeHandler;
     FParsedItems: Integer;
     FCacheFiles: TUnits;
 
-    FDcuFiles: TStringList;
-    FParseDcuFile: Boolean;
     FCallBack: TOnFinished;
 
     procedure ListPasFiles;
-    procedure ListDcuFiles;
 
     procedure ListPasFilesFromDir(const Index: Integer; const ResultList: TThreadList<TFileInfo>);
     procedure ParseFileFromList(const Index: Integer; const ItemsToParser: TList<TFileInfo>; const ResultList: TThreadList<TPasFile>);
 
-    procedure RemoveDcuFromExistingPasFiles;
-    procedure GeneratePasFromDcus;
     procedure ParseFilesParallel;
     function GetItemsToParse: Integer;
     procedure RunTasks;
@@ -63,7 +59,6 @@ type
     property ItemsToParse: Integer read GetItemsToParse;
     property ParsedItems: Integer read FParsedItems;
 
-    property ParseDcuFile: Boolean read FParseDcuFile write FParseDcuFile;
 
     procedure RemoveCallBack;
   end;
@@ -86,6 +81,7 @@ constructor TParserWorker.Create(
 );
 var
   InfoFiles: TFileInfo;
+  I: Integer;
 begin
   FCacheFiles := Chache;
   FDirectoriesPath := TStringList.Create;
@@ -93,15 +89,32 @@ begin
     FDirectoriesPath.Text := TPathConverter.ConvertPathsToFullPath(DirectoriesPath.Text);
   FreeAndNil(DirectoriesPath);
 
+  FNonRecursivePaths := TStringList.Create;
+  FNonRecursivePaths.Sorted := True;
+  FNonRecursivePaths.Duplicates := dupIgnore;
+  FNonRecursivePaths.CaseSensitive := False;
+  FRecursivePaths := TStringList.Create;
+  FRecursivePaths.Sorted := True;
+  FRecursivePaths.Duplicates := dupIgnore;
+  FRecursivePaths.CaseSensitive := False;
+  for I := 0 to FDirectoriesPath.Count - 1 do
+    if Copy(FDirectoriesPath[I], 1, Length(NON_RECURSIVE_PATH_MARK)) = NON_RECURSIVE_PATH_MARK then
+    begin
+      FDirectoriesPath[I] := Copy(FDirectoriesPath[I], Length(NON_RECURSIVE_PATH_MARK) + 1, MaxInt);
+      FNonRecursivePaths.Add(FDirectoriesPath[I]);
+    end
+    else if Copy(FDirectoriesPath[I], 1, Length(RECURSIVE_PATH_MARK)) = RECURSIVE_PATH_MARK then
+    begin
+      FDirectoriesPath[I] := Copy(FDirectoriesPath[I], Length(RECURSIVE_PATH_MARK) + 1, MaxInt);
+      FRecursivePaths.Add(FDirectoriesPath[I]);
+    end;
+
   FPasFiles := TDictionary<string, TFileInfo>.Create;
   if Files <> nil then
     for InfoFiles in Files.Values do
       FPasFiles.Add(InfoFiles.Path, InfoFiles);
   Files.Free;
 
-  FDcuFiles := TStringList.Create;
-  FDcuFiles.Sorted := True;
-  FDcuFiles.Duplicates := dupIgnore;
 
   FFindUnits := TUnits.Create;
 
@@ -111,23 +124,19 @@ end;
 destructor TParserWorker.Destroy;
 var
   Step: string;
-  Files: TObject;
 begin
   try
     Step := 'FPasFiles';
     FPasFiles.Free;
     Step := 'FDirectoriesPath';
     FDirectoriesPath.Free;
+    FNonRecursivePaths.Free;
+    FRecursivePaths.Free;
     Step := 'FOldItems';
 
-    if Assigned(FCacheFiles) then
-      for Files in FCacheFiles.Values do
-        Files.Free;
-
+    // TUnits frees the cached items that were not reused.
     FCacheFiles.Free;
-    Step := 'FDcuFiles';
     //  FIncluder.Free; //Weak reference
-    FDcuFiles.Free;
   except
     on E: exception do begin
       Logger.Error('TParserWorker.Destroy ' + Step);
@@ -137,12 +146,9 @@ begin
 end;
 
 procedure TParserWorker.FreeGeneratedPas;
-var
-  Files: TPasFile;
 begin
-  if Assigned(FFindUnits) then
-    for Files in FFindUnits.Values do
-      Files.Free;
+  // Nobody took the result (callback removed): TUnits frees its items.
+  FreeAndNil(FFindUnits);
 end;
 
 function TParserWorker.GetItemsToParse: Integer;
@@ -151,77 +157,6 @@ begin
   if (FPasFiles <> nil) then
     Result := FPasFiles.Count;
 end;
-
-procedure TParserWorker.GeneratePasFromDcus;
-{$IFDEF FPC}
-begin
-  // DCU decompilation is not available on Lazarus (no .dcu files)
-end;
-{$ELSE}
-var
-  DcuDecompiler: TDcuDecompiler;
-begin
-  if not FParseDcuFile then
-    Exit;
-
-  DcuDecompiler := TDcuDecompiler.Create;
-  try
-    DcuDecompiler.ProcessFiles(FDcuFiles);
-  finally
-    DcuDecompiler.Free;
-  end;
-end;
-{$ENDIF}
-
-procedure TParserWorker.ListDcuFiles;
-{$IFDEF FPC}
-begin
-  // DCU decompilation is not available on Lazarus (no .dcu files)
-end;
-{$ELSE}
-var
-  ResultList: TThreadList<string>;
-  DcuFile: string;
-begin
-  if not FParseDcuFile then
-    Exit;
-
-  FDirectoriesPath.Add(DirRealeaseWin32);
-  ResultList := TThreadList<string>.Create;
-
-  TParallel.&For(
-      0,
-      FDirectoriesPath.Count - 1,
-      procedure(index: Integer)
-      var
-        DcuFiles: TDictionary<string, TFileInfo>;
-        DcuFile: TFileInfo;
-      begin
-        try
-          DcuFiles := GetAllDcuFilesFromPath(FDirectoriesPath[index]);
-          try
-            for DcuFile in DcuFiles.Values do
-              ResultList.Add(Trim(DcuFile.Path));
-          finally
-            DcuFiles.Free;
-          end;
-        except
-          on E: exception do begin
-            Logger.Error('TParserWorker.ListDcuFiles: ' + e.Message);
-{$IFDEF RAISEMAD}
-            raise;
-{$ENDIF}
-          end;
-        end;
-      end
-  );
-
-  for DcuFile in ResultList.LockList do
-    FDcuFiles.Add(DcuFile);
-
-  ResultList.Free;
-end;
-{$ENDIF}
 
 procedure TParserWorker.ListPasFilesFromDir(const Index: Integer;
     const ResultList: TThreadList<TFileInfo>);
@@ -233,7 +168,17 @@ begin
     if not DirectoryExists(FDirectoriesPath[Index]) then
       Exit;
 
-    PasFiles := {$IFDEF FPC}GetAllPasFilesFromPathRecursive{$ELSE}GetAllPasFilesFromPath{$ENDIF}(FDirectoriesPath[Index]);
+    {$IFDEF FPC}
+    if FNonRecursivePaths.IndexOf(FDirectoriesPath[Index]) > -1 then
+      PasFiles := GetAllPasFilesFromPath(FDirectoriesPath[Index])
+    else
+      PasFiles := GetAllPasFilesFromPathRecursive(FDirectoriesPath[Index]);
+    {$ELSE}
+    if FRecursivePaths.IndexOf(FDirectoriesPath[Index]) > -1 then
+      PasFiles := GetAllPasFilesFromPathRecursive(FDirectoriesPath[Index])
+    else
+      PasFiles := GetAllPasFilesFromPath(FDirectoriesPath[Index]);
+    {$ENDIF}
     try
       for PasFile in PasFiles.Values do
         ResultList.Add(PasFile);
@@ -277,8 +222,10 @@ begin
   );
 {$ENDIF}
 
+  // Case-insensitive key: the same file may come from a recursive path and
+  // from a Browsing Path entry written in another case ($(BDS)\SOURCE\VCL).
   for PasValue in ResultList.LockList do
-    FPasFiles.AddOrSetValue(PasValue.Path, PasValue);
+    FPasFiles.AddOrSetValue(UpperCase(PasValue.Path), PasValue);
   ResultList.Free;
 
   Logger.Debug('TParserWorker.ListPasFiles: %d .pas files found in %d paths', [FPasFiles.Count, FDirectoriesPath.Count]);
@@ -418,41 +365,6 @@ begin
   FCallBack := nil;
 end;
 
-procedure TParserWorker.RemoveDcuFromExistingPasFiles;
-var
-  PasFilesName: TStringList;
-  I: Integer;
-  PasFile: string;
-  DcuFile: string;
-  PasFileIn: TFileInfo;
-begin
-  if FDcuFiles.Count = 0 then
-    Exit;
-
-  PasFilesName := TStringList.Create;
-  PasFilesName.Sorted := True;
-  PasFilesName.Duplicates := dupIgnore;
-  try
-    for PasFileIn in FPasFiles.Values do begin
-      PasFile := PasFileIn.Path;
-      PasFile := UpperCase(ExtractFileName(PasFile));
-      PasFile := StringReplace(PasFile, '.PAS', '', [rfReplaceAll]);
-      PasFilesName.Add(PasFile);
-    end;
-
-    for I := FDcuFiles.Count - 1 downto 0 do begin
-      DcuFile := FDcuFiles[i];
-      DcuFile := UpperCase(ExtractFileName(DcuFile));
-      DcuFile := StringReplace(DcuFile, '.DCU', '', [rfReplaceAll]);
-
-      if PasFilesName.IndexOf(DcuFile) > -1 then
-        FDcuFiles.Delete(I);
-    end;
-  finally
-    PasFilesName.Free;
-  end;
-end;
-
 function TParserWorker.Start: TUnits;
 begin
   RunTasks;
@@ -474,12 +386,6 @@ OutPutStep('FIncluder.Process');
     FIncluder.Process;
     OutPutStep('ListPasFiles');
     ListPasFiles;
-    OutPutStep('ListDcuFiles');
-    ListDcuFiles;
-    OutPutStep('RemoveDcuFromExistingPasFiles');
-    RemoveDcuFromExistingPasFiles;
-    OutPutStep('GeneratePasFromDcus');
-    GeneratePasFromDcus;
     OutPutStep('ParseFiles');
     ParseFilesParallel;
     OutPutStep('Finished');

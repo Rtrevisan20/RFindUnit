@@ -26,15 +26,15 @@ object frmFindUnit: TfrmFindUnit
   end
   object grpOptions: TGroupBox
     Left = 0
-    Top = 392
+    Top = 409
     Width = 580
-    Height = 109
+    Height = 92
     Align = alBottom
     Caption = 'Op'#231#245'es'
     TabOrder = 2
     DesignSize = (
       580
-      109)
+      92)
     object lblProjectUnitsStatus: TLabel
       Left = 194
       Top = 23
@@ -69,32 +69,6 @@ object frmFindUnit: TfrmFindUnit
       Caption = 'At&ualizar'
       Flat = True
       OnClick = btnRefreshLibraryPathClick
-    end
-    object btnProcessDCUs: TSpeedButton
-      Left = 19
-      Top = 75
-      Width = 223
-      Height = 22
-      Cursor = crHandPoint
-      Caption = 'Processar arquivos DCUs do Library Path'
-      Flat = True
-      OnClick = btnProcessDCUsClick
-    end
-    object lblWarnDcuDecompi: TLabel
-      Left = 247
-      Top = 70
-      Width = 276
-      Height = 28
-      Caption = '<-- '#201' altamente recomend'#225'vel executar este processo'
-      Color = clRed
-      Font.Charset = DEFAULT_CHARSET
-      Font.Color = clRed
-      Font.Height = -12
-      Font.Name = 'Tahoma'
-      Font.Style = [fsBold]
-      ParentColor = False
-      ParentFont = False
-      WordWrap = True
     end
     object chkSearchLibraryPath: TCheckBox
       Left = 19
@@ -136,7 +110,7 @@ object frmFindUnit: TfrmFindUnit
     Left = 0
     Top = 73
     Width = 580
-    Height = 319
+    Height = 336
     Align = alClient
     Caption = 'Resultado'
     TabOrder = 1

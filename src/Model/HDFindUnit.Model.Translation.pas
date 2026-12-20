@@ -31,8 +31,6 @@ type
     function GetUnitAddedToInterface(const UnitName: string): string; virtual; abstract;
     function GetUnitAddedToImplementation(const UnitName: string): string; virtual; abstract;
 
-    function GetDCUConfirmProcess: string; virtual; abstract;
-    function GetDCUConfirmMessage: string; virtual; abstract;
 
     function GetStatusReady: string; virtual; abstract;
     function GetStatusPreparing: string; virtual; abstract;
@@ -85,8 +83,6 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetFormSearchAdd: string; virtual; abstract;
     function GetFormSearchSearchHint: string; virtual; abstract;
     function GetFormSearchRefresh: string; virtual; abstract;
-    function GetFormSearchProcessDCU: string; virtual; abstract;
-    function GetFormSearchDCUWarning: string; virtual; abstract;
     function GetFormSearchSearchLibraryPath: string; virtual; abstract;
     function GetFormSearchSearchProject: string; virtual; abstract;
     function GetFormSearchConfigure: string; virtual; abstract;
@@ -97,6 +93,10 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
 
     function GetMenuTitle: string; virtual; abstract;
     function GetMenuForceRegister: string; virtual; abstract;
+    function GetMenuSearchUnit: string; virtual; abstract;
+    function GetMenuOrganizeUses: string; virtual; abstract;
+    function GetMenuUnusedUses: string; virtual; abstract;
+    function GetMenuImportMissingUnits: string; virtual; abstract;
   end;
 
   TTranslationPTBR = class(TTranslationBase)
@@ -116,8 +116,6 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetUnitAddedToInterface(const UnitName: string): string; override;
     function GetUnitAddedToImplementation(const UnitName: string): string; override;
 
-    function GetDCUConfirmProcess: string; override;
-    function GetDCUConfirmMessage: string; override;
 
     function GetStatusReady: string; override;
     function GetStatusPreparing: string; override;
@@ -170,8 +168,6 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetFormSearchAdd: string; override;
     function GetFormSearchSearchHint: string; override;
     function GetFormSearchRefresh: string; override;
-    function GetFormSearchProcessDCU: string; override;
-    function GetFormSearchDCUWarning: string; override;
     function GetFormSearchSearchLibraryPath: string; override;
     function GetFormSearchSearchProject: string; override;
     function GetFormSearchConfigure: string; override;
@@ -182,6 +178,10 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
 
     function GetMenuTitle: string; override;
     function GetMenuForceRegister: string; override;
+    function GetMenuSearchUnit: string; override;
+    function GetMenuOrganizeUses: string; override;
+    function GetMenuUnusedUses: string; override;
+    function GetMenuImportMissingUnits: string; override;
   end;
 
   TTranslationEN = class(TTranslationBase)
@@ -201,8 +201,6 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetUnitAddedToInterface(const UnitName: string): string; override;
     function GetUnitAddedToImplementation(const UnitName: string): string; override;
 
-    function GetDCUConfirmProcess: string; override;
-    function GetDCUConfirmMessage: string; override;
 
     function GetStatusReady: string; override;
     function GetStatusPreparing: string; override;
@@ -255,8 +253,6 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetFormSearchAdd: string; override;
     function GetFormSearchSearchHint: string; override;
     function GetFormSearchRefresh: string; override;
-    function GetFormSearchProcessDCU: string; override;
-    function GetFormSearchDCUWarning: string; override;
     function GetFormSearchSearchLibraryPath: string; override;
     function GetFormSearchSearchProject: string; override;
     function GetFormSearchConfigure: string; override;
@@ -267,6 +263,10 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
 
     function GetMenuTitle: string; override;
     function GetMenuForceRegister: string; override;
+    function GetMenuSearchUnit: string; override;
+    function GetMenuOrganizeUses: string; override;
+    function GetMenuUnusedUses: string; override;
+    function GetMenuImportMissingUnits: string; override;
   end;
 
 var
@@ -346,18 +346,7 @@ begin
   Result := 'Unit ' + UnitName + ' adicionada às uses de implementation.';
 end;
 
-function TTranslationPTBR.GetDCUConfirmProcess: string;
-begin
-  Result := 'Este comando irá listar todos os arquivos DCUs/PAS que você não tem acesso '
-      + 'e processá-los para torná-los disponíveis para pesquisa. '
-      + 'Este processo deixará seu computador lento e pode levar alguns minutos (~2). '
-      + 'Tem certeza que deseja executá-lo agora?';
-end;
 
-function TTranslationPTBR.GetDCUConfirmMessage: string;
-begin
-  Result := GetDCUConfirmProcess;
-end;
 
 function TTranslationPTBR.GetStatusReady: string;
 begin
@@ -526,11 +515,8 @@ end;
 
 function TTranslationPTBR.GetSettingsDCUNoAccess: string;
 begin
-  Result := 'Sem acesso ao pas, provavelmente é um arquivo dcu que'
-      + #10'foi adicionado no caminho da biblioteca.'
-      + #10'Para corrigi-lo, clique no botão'
-      + #10'"Processar arquivos DCUs do caminho da biblioteca"'
-      + #10'Na tela de pesquisa';
+  Result := 'Unit não indexada: só existe o .dcu ou o fonte está fora'
+      + #10'do Library/Browsing Path. Não é possível verificar se é usada.';
 end;
 
 function TTranslationPTBR.GetSettingsDCPDistributed: string;
@@ -603,15 +589,7 @@ begin
   Result := '&Atualizar';
 end;
 
-function TTranslationPTBR.GetFormSearchProcessDCU: string;
-begin
-  Result := 'Processar arquivos DCUs do Library Path';
-end;
 
-function TTranslationPTBR.GetFormSearchDCUWarning: string;
-begin
-  Result := '<-- É altamente recomendável executar este processo';
-end;
 
 function TTranslationPTBR.GetFormSearchSearchLibraryPath: string;
 begin
@@ -646,6 +624,26 @@ end;
 function TTranslationPTBR.GetMenuForceRegister: string;
 begin
   Result := 'Forçar registro de atalhos';
+end;
+
+function TTranslationPTBR.GetMenuSearchUnit: string;
+begin
+  Result := 'Procurar Unit';
+end;
+
+function TTranslationPTBR.GetMenuOrganizeUses: string;
+begin
+  Result := 'Organizar Uses';
+end;
+
+function TTranslationPTBR.GetMenuUnusedUses: string;
+begin
+  Result := 'Uses não utilizadas';
+end;
+
+function TTranslationPTBR.GetMenuImportMissingUnits: string;
+begin
+  Result := 'Importar Units Faltantes';
 end;
 
 function TTranslationPTBR.GetAutoImportNoUnitsToImport: string;
@@ -710,18 +708,7 @@ begin
   Result := 'Unit ' + UnitName + ' added to implementation uses.';
 end;
 
-function TTranslationEN.GetDCUConfirmProcess: string;
-begin
-  Result := 'This command will list all DCU/PAS files you do not have access to '
-      + 'and process them to make them available for search. '
-      + 'This process will slow down your computer and may take a few minutes (~2). '
-      + 'Are you sure you want to run it now?';
-end;
 
-function TTranslationEN.GetDCUConfirmMessage: string;
-begin
-  Result := GetDCUConfirmProcess;
-end;
 
 function TTranslationEN.GetStatusReady: string;
 begin
@@ -890,11 +877,8 @@ end;
 
 function TTranslationEN.GetSettingsDCUNoAccess: string;
 begin
-  Result := 'No access to pas, probably a dcu file that'
-      + #10'was added to the library path.'
-      + #10'To fix it, click the button'
-      + #10'"Process DCU files from library path"'
-      + #10'On the search screen';
+  Result := 'Unit not indexed: only the .dcu exists or the source is outside'
+      + #10'the Library/Browsing Path. Its use cannot be verified.';
 end;
 
 function TTranslationEN.GetSettingsDCPDistributed: string;
@@ -967,15 +951,7 @@ begin
   Result := '&Refresh';
 end;
 
-function TTranslationEN.GetFormSearchProcessDCU: string;
-begin
-  Result := 'Process DCU files from Library Path';
-end;
 
-function TTranslationEN.GetFormSearchDCUWarning: string;
-begin
-  Result := '<-- It is highly recommended to run this process';
-end;
 
 function TTranslationEN.GetFormSearchSearchLibraryPath: string;
 begin
@@ -1010,6 +986,26 @@ end;
 function TTranslationEN.GetMenuForceRegister: string;
 begin
   Result := 'Force register shortcuts';
+end;
+
+function TTranslationEN.GetMenuSearchUnit: string;
+begin
+  Result := 'Find Unit';
+end;
+
+function TTranslationEN.GetMenuOrganizeUses: string;
+begin
+  Result := 'Organize Uses';
+end;
+
+function TTranslationEN.GetMenuUnusedUses: string;
+begin
+  Result := 'Unused Uses';
+end;
+
+function TTranslationEN.GetMenuImportMissingUnits: string;
+begin
+  Result := 'Import Missing Units';
 end;
 
 function TTranslationEN.GetAutoImportNoUnitsToImport: string;

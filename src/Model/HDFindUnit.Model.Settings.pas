@@ -23,13 +23,12 @@ type
     GroupNonNamespaceUnits          : Boolean;
     SettingFormWidth                : Cardinal;
     SettingFormHeight               : Cardinal;
-    SettingFormStartPosX            : Cardinal;
-    SettingFormStartPosY            : Cardinal;
+    SettingFormStartPosX            : Integer;
+    SettingFormStartPosY            : Integer;
     IgnoreUsesUnused                : string;
     EnableExperimentalFindUnusedUses: Boolean;
     EnableUnusedUsesHighlight       : Boolean;
     BreakLineForNonDomainUses       : Boolean;
-    RanOnceDcuDecompiler            : Boolean;
     Language                        : Integer;
   end;
 
@@ -50,14 +49,13 @@ type
     function  GetOrganizeUsesAfterAddingNewUsesUnit : Boolean;
     function  GetGroupNonNamespaceUnits             : Boolean;
     function  GetSettingFormHeight                  : Cardinal;
-    function  GetSettingFormStartPosX               : Cardinal;
-    function  GetSettingFormStartPosY               : Cardinal;
+    function  GetSettingFormStartPosX               : Integer;
+    function  GetSettingFormStartPosY               : Integer;
     function  GetSettingFormWidth                   : Cardinal;
     function  GetIgnoreUsesUnused                   : string;
     function  GetEnableExperimentalFindUnusedUses   : Boolean;
     function  GetEnableUnusedUsesHighlight          : Boolean;
     function  GetBreakLineForNonDomainUses          : Boolean;
-    function  GetRanOnceDcuDecompiler               : Boolean;
     function  GetLanguage                           : Integer;
     procedure SetAutoImportEnabled                  (const Value: Boolean);
     procedure SetAutoImportValue                    (const Value: TStrings);
@@ -73,14 +71,13 @@ type
     procedure SetOrganizeUsesAfterAddingNewUsesUnit (const Value: Boolean);
     procedure SetGroupNonNamespaceUnits             (const Value: Boolean);
     procedure SetSettingFormHeight                  (const Value: Cardinal);
-    procedure SetSettingFormStartPosX               (const Value: Cardinal);
-    procedure SetSettingFormStartPosY               (const Value: Cardinal);
+    procedure SetSettingFormStartPosX               (const Value: Integer);
+    procedure SetSettingFormStartPosY               (const Value: Integer);
     procedure SetSettingFormWidth                   (const Value: Cardinal);
     procedure SetUsesUnused                         (const Value: string);
     procedure SetEnableExperimentalFindUnusedUses   (const Value: Boolean);
     procedure SetEnableUnusedUsesHighlight          (const Value: Boolean);
     procedure SetBreakLineForNonDomainUses          (const Value: Boolean);
-    procedure SetRanOnceDcuDecompiler               (const Value: Boolean);
     procedure SetLanguage                           (const Value: Integer);
   public
     constructor Create;
@@ -100,11 +97,10 @@ type
     property GroupNonNamespaceUnits   : Boolean   read GetGroupNonNamespaceUnits    write SetGroupNonNamespaceUnits;
     property SettingFormWidth         : Cardinal  read GetSettingFormWidth          write SetSettingFormWidth;
     property SettingFormHeight        : Cardinal  read GetSettingFormHeight         write SetSettingFormHeight;
-    property SettingFormStartPosX     : Cardinal  read GetSettingFormStartPosX      write SetSettingFormStartPosX;
-    property SettingFormStartPosY     : Cardinal  read GetSettingFormStartPosY      write SetSettingFormStartPosY;
+    property SettingFormStartPosX     : Integer    read GetSettingFormStartPosX      write SetSettingFormStartPosX;
+    property SettingFormStartPosY     : Integer    read GetSettingFormStartPosY      write SetSettingFormStartPosY;
     property IgnoreUsesUnused         : string    read GetIgnoreUsesUnused          write SetUsesUnused;
     property BreakLineForNonDomainUses: Boolean   read GetBreakLineForNonDomainUses write SetBreakLineForNonDomainUses;
-    property RanOnceDcuDecompiler     : Boolean   read GetRanOnceDcuDecompiler      write SetRanOnceDcuDecompiler;
     property OrganizeUsesAfterAddingNewUsesUnit : Boolean read GetOrganizeUsesAfterAddingNewUsesUnit  write SetOrganizeUsesAfterAddingNewUsesUnit;
     property EnableExperimentalFindUnusedUses   : Boolean read GetEnableExperimentalFindUnusedUses    write SetEnableExperimentalFindUnusedUses;
     property EnableUnusedUsesHighlight          : Boolean read GetEnableUnusedUsesHighlight           write SetEnableUnusedUsesHighlight;
@@ -145,7 +141,6 @@ const
   CONF_EXPRIMENTAL_UNUSED_USES      = 'EXPRIMENTAL_UNUSED_USES';
   CONF_UNUSED_HIGHLIGHT             = 'UNUSED_HIGHLIGHT';
   CONF_BREAK_LINE_NON_DOMAIN_USES   = 'BREAK_LINE_NON_DOMAIN_USES';
-  STATUS_RAN_ONCE_DCUDECOMPILER     = 'RAN_ONCE_DCUDECOMPILER';
   CONF_ALWAYSUSEINTERFACESECTION_ENABLED = 'ALWAYSUSEINTERFACESECTION_ENABLED';
   CONF_ORGANIZE_USES_AFTER_ADDING_NEW_USES_UNIT = 'ORGANIZE_USES_AFTER_ADDING_NEW_USES_UNIT';
   CONF_LANGUAGE = 'LANGUAGE';
@@ -176,7 +171,6 @@ begin
     Result.EnableExperimentalFindUnusedUses := Settings.EnableExperimentalFindUnusedUses;
     Result.EnableUnusedUsesHighlight        := Settings.EnableUnusedUsesHighlight;
     Result.BreakLineForNonDomainUses        := Settings.BreakLineForNonDomainUses;
-    Result.RanOnceDcuDecompiler             := Settings.RanOnceDcuDecompiler;
     Result.Language                         := Settings.Language;
   finally
     Settings.Free;
@@ -217,11 +211,6 @@ end;
 function TSettings.GetOrganizeUsesAfterAddingNewUsesUnit: Boolean;
 begin
   Result := FIni.ReadBool(SETTINGS_SECTION, CONF_ORGANIZE_USES_AFTER_ADDING_NEW_USES_UNIT, False);
-end;
-
-function TSettings.GetRanOnceDcuDecompiler: Boolean;
-begin
-  Result := FIni.ReadBool(SETTINGS_SECTION, STATUS_RAN_ONCE_DCUDECOMPILER, False);
 end;
 
 function TSettings.GetLanguage: Integer;
@@ -281,12 +270,12 @@ begin
   Result := FIni.ReadInteger(SEARCHFORM_SETTINGS_SECTION, CONF_FORM_SETTINGS_HEIGHT, 0);
 end;
 
-function TSettings.GetSettingFormStartPosX: Cardinal;
+function TSettings.GetSettingFormStartPosX: Integer;
 begin
   Result := FIni.ReadInteger(SEARCHFORM_SETTINGS_SECTION, CONF_FORM_SETTINGS_START_X, 0);
 end;
 
-function TSettings.GetSettingFormStartPosY: Cardinal;
+function TSettings.GetSettingFormStartPosY: Integer;
 begin
   Result := FIni.ReadInteger(SEARCHFORM_SETTINGS_SECTION, CONF_FORM_SETTINGS_START_Y, 0);
 end;
@@ -380,13 +369,13 @@ begin
   FIni.UpdateFile;
 end;
 
-procedure TSettings.SetSettingFormStartPosX(const Value: Cardinal);
+procedure TSettings.SetSettingFormStartPosX(const Value: Integer);
 begin
   FIni.WriteInteger(SEARCHFORM_SETTINGS_SECTION, CONF_FORM_SETTINGS_START_X, Value);
   FIni.UpdateFile;
 end;
 
-procedure TSettings.SetSettingFormStartPosY(const Value: Cardinal);
+procedure TSettings.SetSettingFormStartPosY(const Value: Integer);
 begin
   FIni.WriteInteger(SEARCHFORM_SETTINGS_SECTION, CONF_FORM_SETTINGS_START_Y, Value);
   FIni.UpdateFile;
@@ -430,12 +419,6 @@ end;
 procedure TSettings.SetUsesUnused(const Value: string);
 begin
   FIni.WriteString(SETTINGS_SECTION, CONF_IGNORED_USES, Value);
-  FIni.UpdateFile;
-end;
-
-procedure TSettings.SetRanOnceDcuDecompiler(const Value: Boolean);
-begin
-  FIni.WriteBool(SETTINGS_SECTION, STATUS_RAN_ONCE_DCUDECOMPILER, Value);
   FIni.UpdateFile;
 end;
 

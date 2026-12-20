@@ -93,10 +93,7 @@ object frmSettings: TfrmSettings
           Width = 276
           Height = 65
           Caption = 
-            'Sem acesso ao pas, provavelmente '#233' um arquivo dcu que'#10'foi adicio' +
-            'nado no caminho da biblioteca.'#10'Para corrigi-lo, clique no bot'#227'o'#10 +
-            '"Processar arquivos DCUs do caminho da biblioteca"'#10'Na tela de pe' +
-            'squisa'
+            'Unit n'#227'o indexada: s'#243' existe o .dcu ou o fonte est'#225' fora'#10'do Library/Browsing Path. N'#227'o '#233' poss'#237'vel verificar se '#233' usada.'
         end
         object Shape3: TShape
           Left = 357
