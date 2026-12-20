@@ -36,7 +36,13 @@ type
 implementation
 
 uses
-{$IFNDEF FPC}
+{$IFDEF FPC}
+  IDEMsgIntf,
+  IDEExternToolIntf,
+  SrcEditorIntf,
+  FileUtil,
+  LazFileUtils,
+{$ELSE}
   ToolsAPI,
 {$ENDIF}
   SysUtils,
@@ -121,29 +127,76 @@ begin
   ForceDirectories(DirPath);
 end;
 
+// Text between the first pair of Quote chars, if it is an identifier.
+function ExtractQuotedIdentifier(const Text: string; Quote: Char): string;
+var
+  P1: Integer;
+  P2: Integer;
+begin
+  Result := '';
+  P1 := Pos(Quote, Text);
+  if P1 = 0 then
+    Exit;
+  P2 := Pos(Quote, Copy(Text, P1 + 1, MaxInt));
+  if P2 = 0 then
+    Exit;
+  Result := Trim(Copy(Text, P1 + 1, P2 - 1));
+  if not IsQualifiedIdentifier(Result) then
+    Result := '';
+end;
+
 function TAutoImport.LoadClassesToImport: TStringPositionList;
 {$IFDEF FPC}
+const
+  // FPC message 5000: Identifier not found "$1". The id does not depend on
+  // the language of the messages.
+  FPC_MSG_IDENTIFIER_NOT_FOUND = 5000;
+var
+  ActiveFile: string;
+  View: TExtToolView;
+  MsgLine: TMessageLine;
+  I: Integer;
+  J: Integer;
+  Item: TStringPosition;
 begin
-  // Auto-import from IDE errors is not available on Lazarus yet.
   Result := TStringPositionList.Create;
+  try
+    if (IDEMessagesWindow = nil) or (SourceEditorManagerIntf = nil)
+      or (SourceEditorManagerIntf.ActiveEditor = nil) then
+      Exit;
+    ActiveFile := SourceEditorManagerIntf.ActiveEditor.FileName;
+
+    for I := 0 to IDEMessagesWindow.ViewCount - 1 do
+    begin
+      View := IDEMessagesWindow.Views[I];
+      if (View = nil) or (View.Lines = nil) then
+        Continue;
+      for J := 0 to View.Lines.Count - 1 do
+      begin
+        MsgLine := View.Lines[J];
+        if (MsgLine.MsgID <> FPC_MSG_IDENTIFIER_NOT_FOUND)
+          and not ((MsgLine.MsgID = 0) and (Pos('Identifier not found', MsgLine.Msg) > 0)) then
+          Continue;
+        if CompareFileNames(ExpandFileName(MsgLine.Filename), ExpandFileName(ActiveFile)) <> 0 then
+          Continue;
+
+        Item.Value := UpperCase(ExtractQuotedIdentifier(MsgLine.Msg, '"'));
+        if Item.Value = '' then
+          Continue;
+        Item.Line := MsgLine.Line;
+        Result.Add(Item);
+      end;
+    end;
+  except
+    on E: Exception do
+      Logger.Error('TAutoImport.LoadClassesToImport: %s', [E.Message]);
+  end;
 end;
 {$ELSE}
 var
   Errors: TOTAErrors;
   ErrorItem: TOTAError;
   Item: TStringPosition;
-
-  function GetUndeclaredIdentifier(Text: string): string;
-  const
-    ERROR_CODE = 'Undeclared identifier';
-  begin
-    Result := '';
-    if Pos(ERROR_CODE, Text) = 0 then
-      Exit;
-
-    Fetch(Text, #39);
-    Result := Fetch(Text, #39);
-  end;
 begin
   Result := TStringPositionList.Create;
   try
@@ -151,9 +204,14 @@ begin
     if Errors = nil then
       Exit;
 
+    // The error text is translated by the IDE language (the old check for
+    // "Undeclared identifier" failed on localized IDEs). Any error naming an
+    // identifier between quotes is a candidate: LoadUnitListToImport only
+    // imports identifiers the user already resolved once (memorized), so an
+    // unrelated error never adds a unit.
     for ErrorItem in Errors do
     begin
-      Item.Value := UpperCase(GetUndeclaredIdentifier(ErrorItem.Text));
+      Item.Value := UpperCase(ExtractQuotedIdentifier(ErrorItem.Text, #39));
       if Item.Value = '' then
         Continue;
 

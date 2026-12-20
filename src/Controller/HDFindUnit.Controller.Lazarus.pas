@@ -1,10 +1,11 @@
-unit HDFindUnit.Controller.Lazarus;
+﻿unit HDFindUnit.Controller.Lazarus;
 
 interface
 
 uses
   Classes,
   IDECommands,
+  LazIDEIntf,
   Log4Pascal,
   MenuIntf,
   LCLType,
@@ -42,6 +43,7 @@ type
     procedure RunOrganizeUses(Sender: TObject);
     procedure RunAutoImport(Sender: TObject);
     procedure RunUnusedUses(Sender: TObject);
+    procedure OnProjectBuildingFinished(Sender: TObject; BuildSuccessful: Boolean);
   public
     constructor Create;
     destructor Destroy; override;
@@ -57,6 +59,10 @@ var
   RFUMenu: TIDEMenuSection;
 begin
   RFindUnitLazarusMain := TRFindUnitLazarusMain.Create;
+
+  // Auto Import after a failed build (same behaviour as the Delphi side).
+  if LazarusIDE <> nil then
+    LazarusIDE.AddHandlerOnProjectBuildingFinished(RFindUnitLazarusMain.OnProjectBuildingFinished);
 
   Category := RegisterIDECommandCategory(nil, 'HDFindUnit', 'RFindUnit');
 
@@ -140,6 +146,8 @@ end;
 
 destructor TRFindUnitLazarusMain.Destroy;
 begin
+  if LazarusIDE <> nil then
+    LazarusIDE.RemoveHandlerOnProjectBuildingFinished(OnProjectBuildingFinished);
   FEnvControl := nil;
   FEnvIntf := nil;
   inherited Destroy;
@@ -174,6 +182,21 @@ begin
 
   FEnvControl.ImportMissingUnits;
   FEnvControl.ForceLoadProjectPath;
+end;
+
+procedure TRFindUnitLazarusMain.OnProjectBuildingFinished(Sender: TObject; BuildSuccessful: Boolean);
+begin
+  // Only after a build that failed, and only if enabled in the settings.
+  // The build is not started again: the user recompiles.
+  if BuildSuccessful or not GlobalSettings.AutoImportEnabled then
+    Exit;
+  try
+    EnsureEnvControl;
+    FEnvControl.ImportMissingUnits(False);
+  except
+    on E: Exception do
+      Logger.Error('OnProjectBuildingFinished: %s', [E.Message]);
+  end;
 end;
 
 procedure TRFindUnitLazarusMain.RunUnusedUses(Sender: TObject);

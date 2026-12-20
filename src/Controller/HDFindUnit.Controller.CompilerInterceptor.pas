@@ -5,6 +5,8 @@ interface
 uses
   ToolsAPI,
   HDFindUnit.Controller.EnvironmentController,
+  HDFindUnit.Model.Settings,
+  System.Classes,
   System.SysUtils,
   Winapi.Windows;
 
@@ -59,6 +61,23 @@ end;
 
 procedure TCompilerInterceptor.AfterCompile(Succeeded, IsCodeInsight: Boolean);
 begin
+  // Auto Import: after a real build that failed (never on Code Insight,
+  // which runs on every pause while typing - issue #73), import the units of
+  // the undeclared identifiers already memorized. The build is not started
+  // again: the user recompiles.
+  if Succeeded or IsCodeInsight then
+    Exit;
+  if (FEnvControl = nil) or not GlobalSettings.AutoImportEnabled then
+    Exit;
+
+  // Runs after the IDE finishes the compile notification (the editor must
+  // not be changed from inside it).
+  TThread.ForceQueue(nil,
+    procedure
+    begin
+      if (CompilerInterceptor <> nil) and (CompilerInterceptor.FEnvControl <> nil) then
+        CompilerInterceptor.FEnvControl.ImportMissingUnits(False);
+    end);
 end;
 
 procedure TCompilerInterceptor.AfterCompile(Succeeded: Boolean);
