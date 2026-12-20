@@ -31,3 +31,8 @@ Packages/Lazarus/Compiled/
 *.ppu
 *.o
 *.lrt
+# Logs e saidas locais
+Log.txt
+Log_prev_*.txt
+Packages/Lazarus/modular/Compiled/
+**/backup/
