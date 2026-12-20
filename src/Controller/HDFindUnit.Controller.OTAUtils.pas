@@ -11,7 +11,8 @@ uses
   SysUtils,
   SrcEditorIntf,
   LazIDEIntf,
-  ProjectIntf;
+  ProjectIntf,
+  MacroIntf;
 {$ELSE}
   ToolsAPI,
   Winapi.ActiveX,
@@ -348,8 +349,14 @@ begin
       Text := Options.GetOptionValue('LibraryPath')
     else begin
       RegRead.RootKey := HKEY_CURRENT_USER;
-      RegRead.OpenKey(ValueCompiler + '\Library\' + PlatformName, False);
-      Text := RegRead.GetDataAsString('Search Path');
+      Text := '';
+      if RegRead.OpenKey(ValueCompiler + '\Library\' + PlatformName, False) then
+      try
+        if RegRead.ValueExists('Search Path') then
+          Text := RegRead.GetDataAsString('Search Path');
+      finally
+        RegRead.CloseKey;
+      end;
     end;
 
     List.Text := StringReplace(Text, ';', #13#10, [rfReplaceAll]);
@@ -359,8 +366,14 @@ begin
       Text := Options.GetOptionValue('BrowsingPath')
     else begin
       RegRead.RootKey := HKEY_CURRENT_USER;
-      RegRead.OpenKey(ValueCompiler + '\Library\' + PlatformName, False);
-      Text := RegRead.GetDataAsString('Browsing Path');
+      Text := '';
+      if RegRead.OpenKey(ValueCompiler + '\Library\' + PlatformName, False) then
+      try
+        if RegRead.ValueExists('Browsing Path') then
+          Text := RegRead.GetDataAsString('Browsing Path');
+      finally
+        RegRead.CloseKey;
+      end;
     end;
 
     List.Text := StringReplace(Text, ';', #13#10, [rfReplaceAll]);
@@ -373,17 +386,89 @@ end;
 {$ELSE}
 procedure GetLibraryPath(Paths: TStrings; PlatformName: string);
 const
-  FallbackLCL: string = 'C:\lazarus\lcl';
+  // FPC source folders indexed by the Find Unit (recursive). The whole
+  // source\packages tree has ~150 packages for every platform: only the
+  // commonly used ones are indexed.
+  RtlDirs: array[0..2] of string = ('rtl\objpas', 'rtl\inc', 'rtl\win');
+  PackageDirs: array[0..17] of string = (
+    'rtl-generics', 'rtl-objpas', 'rtl-extra', 'rtl-console',
+    'fcl-base', 'fcl-xml', 'fcl-json', 'fcl-process', 'fcl-registry',
+    'fcl-db', 'fcl-image', 'fcl-net', 'fcl-web', 'fcl-res',
+    'winunits-base', 'regexpr', 'paszlib', 'hash');
 var
   IDEDir: string;
   LCLDir: string;
+  FPCSrcDir: string;
+  SR: TSearchRec;
+  Dir: string;
+  I: Integer;
+
+  procedure AddDir(const ADir: string; Recursive: Boolean = True);
+  begin
+    if not DirectoryExists(ADir) then
+      Exit;
+    if Recursive then
+      Paths.Add(ADir)
+    else
+      Paths.Add(NON_RECURSIVE_PATH_MARK + ADir);
+  end;
 begin
-  IDEDir := ExtractFilePath(ParamStr(0));
-  LCLDir := IncludeTrailingPathDelimiter(IDEDir) + 'lcl';
+  IDEDir := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)));
+
+  // LCL: the top folder alone (non-recursive), its subfolders except the
+  // widgetsets, and only the widgetset of this platform.
+  LCLDir := IDEDir + 'lcl';
+  if not DirectoryExists(LCLDir) then
+    LCLDir := 'C:\lazarus\lcl';
   if DirectoryExists(LCLDir) then
-    Paths.Add(LCLDir)
-  else if DirectoryExists(FallbackLCL) then
-    Paths.Add(FallbackLCL);
+  begin
+    AddDir(LCLDir, False);
+    if SysUtils.FindFirst(IncludeTrailingPathDelimiter(LCLDir) + '*', faDirectory, SR) = 0 then
+    try
+      repeat
+        if ((SR.Attr and faDirectory) <> 0) and (SR.Name <> '.') and (SR.Name <> '..')
+          and (not SameText(SR.Name, 'interfaces')) then
+          AddDir(IncludeTrailingPathDelimiter(LCLDir) + SR.Name);
+      until SysUtils.FindNext(SR) <> 0;
+    finally
+      SysUtils.FindClose(SR);
+    end;
+    AddDir(IncludeTrailingPathDelimiter(LCLDir) + 'interfaces', False);
+    AddDir(IncludeTrailingPathDelimiter(LCLDir) + 'interfaces\win32');
+  end;
+
+  // FPC sources: the IDE macro first (Tools > Options > FPC source
+  // directory), then the folder shipped with the Lazarus installer.
+  FPCSrcDir := '$(FPCSrcDir)';
+  if (IDEMacros = nil) or (not IDEMacros.SubstituteMacros(FPCSrcDir))
+    or (Pos('$(', FPCSrcDir) > 0) or (not DirectoryExists(FPCSrcDir)) then
+  begin
+    FPCSrcDir := '';
+    if SysUtils.FindFirst(IDEDir + 'fpc\*', faDirectory, SR) = 0 then
+    try
+      repeat
+        Dir := IDEDir + 'fpc\' + SR.Name + '\source';
+        if (SR.Name <> '.') and (SR.Name <> '..') and DirectoryExists(Dir) then
+          FPCSrcDir := Dir;
+      until SysUtils.FindNext(SR) <> 0;
+    finally
+      SysUtils.FindClose(SR);
+    end;
+  end;
+
+  if FPCSrcDir = '' then
+    Exit;
+  FPCSrcDir := IncludeTrailingPathDelimiter(FPCSrcDir);
+
+  for I := Low(RtlDirs) to High(RtlDirs) do
+    AddDir(FPCSrcDir + RtlDirs[I]);
+  {$IFDEF CPU64}
+  AddDir(FPCSrcDir + 'rtl\win64');
+  {$ELSE}
+  AddDir(FPCSrcDir + 'rtl\win32');
+  {$ENDIF}
+  for I := Low(PackageDirs) to High(PackageDirs) do
+    AddDir(FPCSrcDir + 'packages\' + PackageDirs[I] + '\src');
 end;
 {$ENDIF}
 
@@ -638,7 +723,7 @@ begin
   res := StrAlloc(255);
   try
     GetTempPath(255, tmp);
-    FileCreate(tmp + 'htmpl.htm');
+    FileClose(FileCreate(tmp + 'htmpl.htm'));
     FindExecutable('htmpl.htm', tmp, res);
     Result.Name := ExtractFileName(res);
     Result.Path := ExtractFilePath(res);
@@ -659,8 +744,10 @@ Var
   iRead: Integer;
   iPosition: Integer;
   strBuffer: AnsiString;
+  RawText: RawByteString;
 begin
   Result := '';
+  RawText := '';
 
   Reader := SourceEditor.CreateReader;
   try
@@ -669,12 +756,15 @@ begin
       SetLength(strBuffer, iBufferSize);
       iRead := Reader.GetText(iPosition, PAnsiChar(strBuffer), iBufferSize);
       SetLength(strBuffer, iRead);
-      Result := Result + String(strBuffer);
+      // The editor buffer is UTF-8: keep the raw bytes and convert once at
+      // the end (a multi-byte char may be cut between two blocks).
+      RawText := RawText + RawByteString(strBuffer);
       Inc(iPosition, iRead);
     until iRead < iBufferSize;
   finally
     Reader := Nil;
   end;
+  Result := UTF8ToString(RawText);
 end;
 {$ELSE}
 function EditorAsString(SourceEditor: IOTASourceEditor): string;
@@ -760,4 +850,4 @@ initialization
   PathUserDir := GetEnvVarValue('APPDATA') + '\RfUtils';
   CreateDir(PathUserDir);
 
-end.
+end.

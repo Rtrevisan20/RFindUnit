@@ -41,6 +41,8 @@ type
     FIgnoredUses: TDictionary<string, string>;
     FMatches: TDictionary<string, string>;
     FUnusedUses: TDictionary<string, TUsesUnit>;
+    FProcessed: Boolean;
+    FErrorMessage: string;
     FImplicitUsedUnits: TDictionary<string, string>;
 
     FOptionalUsesPrefix: TStringList;
@@ -67,6 +69,11 @@ type
 
     function GetUnusedUsesAsString: string;
     function HasUnusedUses: Boolean;
+    // False when the file could not be analysed (indexing not ready, file
+    // not found, parse error): the empty result must not be read as
+    // "all units are used". ErrorMessage tells why.
+    property Processed: Boolean read FProcessed;
+    property ErrorMessage: string read FErrorMessage;
 
     property UnusedUses: TDictionary<string, TUsesUnit> read FUnusedUses;
     property UsesStartLine: Integer read FUsesStartLine write FUsesStartLine;
@@ -81,6 +88,7 @@ uses
   HDFindUnit.Model.Header;
 {$ELSE}
   System.IOUtils,
+  System.Diagnostics,
   System.SyncObjs,
   Winapi.Windows,
   HDFindUnit.Model.Header;
@@ -117,7 +125,7 @@ var
   GNotIndexedCache: TDictionary<string, TUnusedErrorType>;
   GIdesourcePasNames: TDictionary<string, Boolean>;
   GIdesourceScanDone: Boolean;
-  GNotIndexedCacheLock: SyncObjs.TCriticalSection;
+  GNotIndexedCacheLock: {$IFDEF FPC}SyncObjs.{$ENDIF}TCriticalSection;
 
 type
   TCodeScanState = (csCode, csBraceComment, csParenComment);
@@ -145,7 +153,9 @@ const
   // injected and re-added by the IDE whenever the form is saved. They are
   // rarely referenced by type in the .pas, so they must be protected for
   // form units. All entries are uppercase to match the FUses keys.
-  FormInfraPrefixes: array[0..12] of string = (
+  // (Vcl.* and Winapi.* are not here: the VCL/RTL sources are indexed, so
+  // their real use is checked like any other unit.)
+  FormInfraPrefixes: array[0..10] of string = (
     'FMX.',
     'FIREDAC.',
     'DATA.BIND.',
@@ -156,9 +166,7 @@ const
     'SYSTEM.ACTIONS',
     'SYSTEM.IMAGELIST',
     'DATA.DB',
-    'DATA.WIN.',
-    'VCL.',
-    'WINAPI.'
+    'DATA.WIN.'
   );
 
 function IsCommonNonTypeWord(const Word: string): Boolean;
@@ -335,7 +343,7 @@ begin
   Result := TDictionary<string, string>.Create;
   ReservedWords := TDelphiReservedWords.GetReservedWords;
   for Rword in ReservedWords do
-    Result.Add(UpperCase(Rword), Rword);
+    Result.AddOrSetValue(UpperCase(Rword), Rword);
   ReservedWords.Free;
 end;
 
@@ -348,7 +356,12 @@ begin
   IgnoredUses := TStringList.Create;
   IgnoredUses.CommaText := GlobalSettings.IgnoreUsesUnused;
   for IgnoreUse in IgnoredUses do
-    Result.Add(UpperCase(IgnoreUse), IgnoreUse);
+  begin
+    if Trim(IgnoreUse) = '' then
+      Continue;
+    // Repeated names in the setting must not abort the analysis.
+    Result.AddOrSetValue(UpperCase(Trim(IgnoreUse)), Trim(IgnoreUse));
+  end;
   IgnoredUses.Free;
 end;
 
@@ -370,7 +383,10 @@ begin
 
   for Matches in FMatches.Values do begin
     if not vSystemRunning then
+    begin
+      AllPossibleMatches.Free;
       Exit;
+    end;
 
     HDFindUnit.Utils.GetUnitFromSearchSelection(Matches, UnitNameEx, ClassNameEx);
 
@@ -680,6 +696,9 @@ begin
   BDSDir := SysUtils.GetEnvironmentVariable('BDS');
   if BDSDir = '' then
   begin
+    // No Delphi IDE (Lazarus): there is no .dcp, the unit is just not
+    // indexed.
+    Result := uetNoPasFile;
     GNotIndexedCacheLock.Acquire;
     try
       GNotIndexedCache.AddOrSetValue(UpperName, Result);
@@ -779,21 +798,27 @@ var
   Stopwatch: TStopwatch;
   StepWatch: TStopwatch;
 begin
-  if not FEnvControl.AreDependenciasReady then begin
-    FEnvControl.ForceRunDependencies;
-    WaitCount := 0;
-    while not FEnvControl.AreDependenciasReady do
+  FProcessed := False;
+  FErrorMessage := '';
+  // Process runs in background threads: it must not call the IDE (OTA is
+  // not thread-safe), so it does not start the indexing itself. The caller
+  // starts it on the main thread (ForceRunDependencies); here we only wait.
+  WaitCount := 0;
+  while not FEnvControl.AreDependenciasReady do
+  begin
+    Sleep(200);
+    Inc(WaitCount);
+    if WaitCount >= 50 then
     begin
-      Sleep(200);
-      Inc(WaitCount);
-      if WaitCount >= 50 then
-        Exit;
+      FErrorMessage := 'indexing not ready';
+      Exit;
     end;
   end;
 
   FUnitNode := nil;
   if not FileExists(FFilePath) then begin
     Logger.Debug('TFindUnitParser.Process: File do not exists %s', [FFilePath]);
+    FErrorMessage := 'file not found: ' + FFilePath;
     Exit;
   end;
 
@@ -812,6 +837,7 @@ begin
     end;
 
     if FUnitNode = nil then begin
+      FErrorMessage := 'could not parse ' + ExtractFileName(FFilePath);
       Exit;
     end;
 
@@ -845,8 +871,10 @@ begin
 
     Logger.Debug('Process: total %d ms', [Stopwatch.ElapsedMilliseconds]);
     Logger.Debug('GetUnusedUses:' + GetUnusedUsesAsString);
+    FProcessed := True;
   except
     on E: Exception do begin
+      FErrorMessage := E.Message;
       Logger.Error('TFindUnitParser.Process: Trying to parse %s. Msg: %s | Step: %s', [FFilePath, E.Message, Step]);
 {$IFDEF RAISEMAD}
       raise;
@@ -978,7 +1006,7 @@ begin
 end;
 
 initialization
-  GNotIndexedCacheLock := SyncObjs.TCriticalSection.Create;
+  GNotIndexedCacheLock := {$IFDEF FPC}SyncObjs.{$ENDIF}TCriticalSection.Create;
   GNotIndexedCache := TDictionary<string, TUnusedErrorType>.Create;
   GIdesourcePasNames := TDictionary<string, Boolean>.Create;
   GIdesourceScanDone := False;

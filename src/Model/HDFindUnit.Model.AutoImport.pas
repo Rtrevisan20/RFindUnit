@@ -13,10 +13,12 @@ type
   TAutoImport = class(TObject)
   private
     FIniFilePath: string;
-    FSearchMemory: TIniFile;
+    // The same INI file is also written by TSettings. A TIniFile kept open
+    // holds a stale copy (FPC caches the whole file) and UpdateFile wrote it
+    // back, reverting the settings: the file is opened for each operation.
+    function OpenIni: TIniFile;
 
     procedure LoadIniFile;
-    procedure SaveIniFile;
 
     function LoadClassesToImport: TStringPositionList;
   public
@@ -52,14 +54,25 @@ end;
 
 destructor TAutoImport.Destroy;
 begin
-  FSearchMemory.Free;
   inherited;
 end;
 
+function TAutoImport.OpenIni: TIniFile;
+begin
+  Result := TIniFile.Create(FIniFilePath);
+end;
+
 function TAutoImport.GetMemorizedUnit(Search: string; out MemUnit: string): Boolean;
+var
+  Ini: TIniFile;
 begin
   Search := UpperCase(Search);
-  MemUnit := FSearchMemory.ReadString(SECTION, Search, '');
+  Ini := OpenIni;
+  try
+    MemUnit := Ini.ReadString(SECTION, Search, '');
+  finally
+    Ini.Free;
+  end;
   Result := MemUnit <> '';
 end;
 
@@ -69,15 +82,18 @@ var
   ClassItem: TStringPosition;
   UnitItem: string;
   ItemReturn: TStringPosition;
+  Ini: TIniFile;
 begin
   Result := TStringPositionList.Create;
   Result.Duplicates := dupIgnore;
 
+  Ini := nil;
   ClassesList := LoadClassesToImport;
   try
+    Ini := OpenIni;
     for ClassItem in ClassesList do
     begin
-      UnitItem := FSearchMemory.ReadString(SECTION, ClassItem.Value, '');
+      UnitItem := Ini.ReadString(SECTION, ClassItem.Value, '');
       if UnitItem <> '' then
       begin
         ItemReturn.Value := UnitItem;
@@ -86,6 +102,7 @@ begin
       end;
     end;
   finally
+    Ini.Free;
     ClassesList.Free;
   end;
 end;
@@ -102,7 +119,6 @@ begin
   Logger.Debug('TAutoImport.LoadIniFile: %s', [FIniFilePath]);
   DirPath := ExtractFilePath(FIniFilePath);
   ForceDirectories(DirPath);
-  FSearchMemory := TIniFile.Create(FIniFilePath);
 end;
 
 function TAutoImport.LoadClassesToImport: TStringPositionList;
@@ -151,16 +167,18 @@ begin
 end;
 {$ENDIF}
 
-procedure TAutoImport.SaveIniFile;
-begin
-  FSearchMemory.UpdateFile;
-end;
-
 procedure TAutoImport.SetMemorizedUnit(NameClass, MemUnit: string);
+var
+  Ini: TIniFile;
 begin
   NameClass := UpperCase(NameClass);
-  FSearchMemory.WriteString(SECTION, NameClass, MemUnit);
-  SaveIniFile;
+  Ini := OpenIni;
+  try
+    Ini.WriteString(SECTION, NameClass, MemUnit);
+    Ini.UpdateFile;
+  finally
+    Ini.Free;
+  end;
 end;
 
 end.

@@ -100,22 +100,45 @@ end;
 
 function TResultImportanceCalculator.GetCurClass(ClassName: string): string;
 var
-  Base: string;
+  DashPos: Integer;
+  DotPos: Integer;
 begin
-  Base := ReverseString(FBaseSearchString);
-
-  if TextExists('-', Base, True) then
-    Result := Trim(Fetch(Base, '-'));
-
-  Result := ReverseString(Trim(Fetch(Base, '.')));
+  // "Unit.TClass.* - Class" / "Unit.Element - Type" / "TClass" -> element name.
+  // (It used to ignore the parameter and always return the search string.)
+  Result := ClassName;
+  DashPos := Pos(' - ', Result);
+  if DashPos > 0 then
+    Result := Copy(Result, 1, DashPos - 1);
+  Result := Trim(Result);
+  if (Length(Result) >= 2) and (Copy(Result, Length(Result) - 1, 2) = '.*') then
+    Result := Copy(Result, 1, Length(Result) - 2);
+  DotPos := LastDelimiter('.', Result);
+  if DotPos > 0 then
+    Result := Copy(Result, DotPos + 1, MaxInt);
 end;
 
 function TResultImportanceCalculator.GetPointsForItem(Item: string): Integer;
+var
+  ElementName: string;
+  P: Integer;
 begin
   if GlobalSettings.UseDefaultSearchMatch then
     Result := RodrigoDistanceCalculator(Item, FBaseSearchString)
   else
-    Result := LevenshteinDistance(Item, FBaseSearchString);
+  begin
+    // "Unit.Element - Type": compare only the element name. Levenshtein is
+    // a distance (smaller = better) while Process keeps the HIGHEST points,
+    // so the distance is negated.
+    ElementName := Item;
+    P := Pos(' - ', ElementName);
+    if P > 0 then
+      ElementName := Copy(ElementName, 1, P - 1);
+    ElementName := StringReplace(ElementName, '.*', '', [rfReplaceAll]);
+    P := LastDelimiter('.', ElementName);
+    if P > 0 then
+      ElementName := Copy(ElementName, P + 1, MaxInt);
+    Result := -LevenshteinDistance(UpperCase(ElementName), UpperCase(FBaseSearchString));
+  end;
 end;
 
 procedure TResultImportanceCalculator.Process;
@@ -125,7 +148,7 @@ var
   CurPoints: Integer;
 begin
   FMostRelevantIdx := -1;
-  FCurClass := GetCurClass(FCurClass);
+  FCurClass := GetCurClass(FBaseSearchString);
 
   MostImportantItemPoints := -100000;
   for iItem := 0 to FResult.Count -1 do
@@ -146,12 +169,13 @@ var
 
   function MatchesFullName: Boolean;
   begin
-    Result := AnsiUpperCase(FCurClass) = AnsiUpperCase(GetCurClass(Item2));
+    // The result's element name is exactly the searched name.
+    Result := AnsiUpperCase(FCurClass) = AnsiUpperCase(GetCurClass(Item1));
   end;
 
   function MatchesPlusSpace: Boolean;
   begin
-    Result := Pos(AnsiUpperCase(GetCurClass(Item2)) + ' ', AnsiUpperCase(Item1) + ' ') > 0;
+    Result := Pos(AnsiUpperCase(FCurClass) + ' ', AnsiUpperCase(Item1) + ' ') > 0;
   end;
 
 begin
