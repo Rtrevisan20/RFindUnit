@@ -36,6 +36,7 @@ type
     function GetTextWidth: TSize;
 
     procedure SetPosition;
+    procedure FitTextToEditor;
   public
     procedure DisplayMessage(const Text: string);
 
@@ -128,9 +129,34 @@ begin
   Logger.Info('TfrmMessage.ShowInfoToUser: Form criado e exibido.');
 end;
 
+procedure TfrmMessage.FitTextToEditor;
+var
+  EditorRect: TRect;
+  MaxWidth: Integer;
+begin
+  // The message is drawn on a single line: line breaks become separators and
+  // a text wider than the editor is cut, so the window never leaves the
+  // screen (e.g. a long list of unused units).
+  FTexto := StringReplace(FTexto, #13#10, ' | ', [rfReplaceAll]);
+  FTexto := StringReplace(FTexto, #10, ' | ', [rfReplaceAll]);
+  FTexto := StringReplace(FTexto, #13, ' | ', [rfReplaceAll]);
+
+  EditorRect := GetPosition;
+  if EditorRect.Right - EditorRect.Left > 200 then
+    MaxWidth := EditorRect.Right - EditorRect.Left - COORNER_MARGIN * 4 - MARGIN_PADING * 2
+  else
+    MaxWidth := Screen.Width div 2;
+
+  if GetTextWidth.cx <= MaxWidth then
+    Exit;
+  while (Length(FTexto) > 4) and (GetTextWidth.cx > MaxWidth) do
+    FTexto := Copy(FTexto, 1, Length(FTexto) - 4) + '...';
+end;
+
 procedure TfrmMessage.DisplayMessage(const Text: string);
 begin
   FTexto    := Text;
+  FitTextToEditor;
   SetPosition;
   ConfigMsg;
 {$IFDEF FPC}

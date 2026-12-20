@@ -30,7 +30,11 @@ type
     class var FSVGWarning: TSVG;
     class var FSVGHourGlass: TSVG;
     class var FSVGCheckOk: TSVG;
-    class var FSVGDarkTheme: Boolean;
+    // One theme flag per image: after a theme change each one is rebuilt
+    // when it is next requested.
+    class var FSVGWarningDark: Boolean;
+    class var FSVGHourGlassDark: Boolean;
+    class var FSVGCheckOkDark: Boolean;
     class var FGDIPlusToken: NativeUInt;
     class var FGDIPlusReady: Boolean;
     class procedure EnsureGDIPlus;
@@ -130,11 +134,11 @@ var
   Dark: Boolean;
 begin
   Dark := IsDarkTheme;
-  if (FSVGWarning = nil) or (FSVGDarkTheme <> Dark) then
+  if (FSVGWarning = nil) or (FSVGWarningDark <> Dark) then
   begin
     FSVGWarning.Free;
     FSVGWarning := CreateSVG(cSVGCheck);
-    FSVGDarkTheme := Dark;
+    FSVGWarningDark := Dark;
   end;
   Result := FSVGWarning;
 end;
@@ -144,11 +148,11 @@ var
   Dark: Boolean;
 begin
   Dark := IsDarkTheme;
-  if (FSVGHourGlass = nil) or (FSVGDarkTheme <> Dark) then
+  if (FSVGHourGlass = nil) or (FSVGHourGlassDark <> Dark) then
   begin
     FSVGHourGlass.Free;
     FSVGHourGlass := CreateSVG(cSVGHourGlass);
-    FSVGDarkTheme := Dark;
+    FSVGHourGlassDark := Dark;
   end;
   Result := FSVGHourGlass;
 end;
@@ -166,13 +170,13 @@ var
   Dark: Boolean;
 begin
   Dark := IsDarkTheme;
-  if (FSVGCheckOk = nil) or (FSVGDarkTheme <> Dark) then
+  if (FSVGCheckOk = nil) or (FSVGCheckOkDark <> Dark) then
   begin
     FSVGCheckOk.Free;
     EnsureGDIPlus;
     FSVGCheckOk := TSVG.Create;
     FSVGCheckOk.LoadFromText(StringReplace(cSVGCheck, '#FFE999', GetCheckOkSVGColorHex, [rfReplaceAll]));
-    FSVGDarkTheme := Dark;
+    FSVGCheckOkDark := Dark;
   end;
   Result := FSVGCheckOk;
 end;

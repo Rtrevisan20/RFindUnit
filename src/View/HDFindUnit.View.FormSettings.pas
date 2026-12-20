@@ -128,6 +128,7 @@ type
 implementation
 
 uses
+  Log4Pascal,
 {$IFDEF FPC}
   Dialogs,
   LazIDEIntf,
@@ -144,6 +145,8 @@ uses
 {$ENDIF}
 
 procedure TfrmSettings.SaveSettings;
+var
+  BreakAt: Integer;
 begin
   FSettings.AutoImportEnabled := chkAutoEnabled.Checked;
   FSettings.AlwaysUseInterfaceSection := chkAlwaysImportToInterfaceSection.Checked;
@@ -155,7 +158,11 @@ begin
   FSettings.BlankLineBtwNameScapes := chkBlankLineBtwNamespace.Checked;
   FSettings.UseDefaultSearchMatch := grpSearchAlgorithm.ItemIndex = 0;
   FSettings.OrganizeUsesAfterAddingNewUsesUnit := chbOrganizeUsesAfterInsertingNewUsesUnit.Checked;
-  FSettings.BreakUsesLineAtPosition := StrToInt(Trim(medtBreakUsesLineAtPosition.Text));
+  // Invalid or too small values keep the previous setting (StrToInt raised
+  // inside FormDestroy).
+  BreakAt := StrToIntDef(Trim(medtBreakUsesLineAtPosition.Text), -1);
+  if BreakAt >= 20 then
+    FSettings.BreakUsesLineAtPosition := BreakAt;
   FSettings.GroupNonNamespaceUnits := chbGroupNonNameSpaceUnits.Checked;
   FSettings.IgnoreUsesUnused := mmoIgnoreUses.Lines.CommaText;
   FSettings.EnableExperimentalFindUnusedUses := chbFeatureUnusedUses.Checked;
@@ -181,7 +188,8 @@ begin
   if (LazarusIDE <> nil) and (LazarusIDE.ActiveProject <> nil) then
     ShowMessage(LazarusIDE.ActiveProject.MainFile.Filename);
 {$ELSE}
-  ShowMessage(GetCurrentProject.FileName);
+  if GetCurrentProject <> nil then
+    ShowMessage(GetCurrentProject.FileName);
 {$ENDIF}
 end;
 
@@ -302,9 +310,14 @@ end;
 
 procedure TfrmSettings.FormDestroy(Sender: TObject);
 begin
-  SaveSettings;
-  TSettings.ReloadSettings;
-  CreateTranslation(GlobalSettings.Language);
+  try
+    SaveSettings;
+    TSettings.ReloadSettings;
+    CreateTranslation(GlobalSettings.Language);
+  except
+    on E: Exception do
+      Logger.Error('TfrmSettings.FormDestroy: %s', [E.Message]);
+  end;
   FSettings.Free;
 end;
 

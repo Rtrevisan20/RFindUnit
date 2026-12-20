@@ -310,7 +310,8 @@ begin
     while ConstantItem <> nil do begin
       Name := ConstantItem.FindNode(ntName);
 
-      FResultItem.FConstants.Add(TValuedSyntaxNode(Name).Value);
+      if Name is TValuedSyntaxNode then
+        FResultItem.FConstants.Add(TValuedSyntaxNode(Name).Value);
 
       ConstantsNode.DeleteChild(ConstantItem);
       ConstantItem := ConstantsNode.FindNode(ntConstant);
@@ -320,7 +321,8 @@ begin
     while ConstantItem <> nil do begin
       Name := ConstantItem.FindNode(ntName);
 
-      FResultItem.FConstants.Add(TValuedSyntaxNode(Name).Value);
+      if Name is TValuedSyntaxNode then
+        FResultItem.FConstants.Add(TValuedSyntaxNode(Name).Value);
 
       ConstantsNode.DeleteChild(ConstantItem);
       ConstantItem := ConstantsNode.FindNode(ntResourceString);
@@ -485,7 +487,8 @@ begin
     Variable := VariablesNode.FindNode(ntVariable);
     while Variable <> nil do begin
       VariableName := Variable.FindNode(ntName);
-      FResultItem.FVariables.Add(TValuedSyntaxNode(VariableName).Value);
+      if VariableName is TValuedSyntaxNode then
+        FResultItem.FVariables.Add(TValuedSyntaxNode(VariableName).Value);
 
       VariablesNode.DeleteChild(Variable);
       Variable := VariablesNode.FindNode(ntVariable);
@@ -508,6 +511,7 @@ end;
 function TPasFileParser.Process: TPasFile;
 var
   Step: string;
+  StepIdx: Integer;
 begin
   FUnitNode := nil;
   Result := nil;
@@ -544,17 +548,30 @@ begin
       Exit;
     end;
 
-    Step := 'GetTypeInformation';
-    GetTypeInformation;
-    Step := 'GetMethods';
-    GetMethods;
-    Step := 'GetVariables';
-    GetVariables;
-    Step := 'GetConstants';
-    GetConstants;
+    // Each step on its own: an error in one of them keeps what the other
+    // steps found, instead of dropping the whole unit.
+    for StepIdx := 0 to 3 do
+      try
+        case StepIdx of
+          0: begin Step := 'GetTypeInformation'; GetTypeInformation; end;
+          1: begin Step := 'GetMethods'; GetMethods; end;
+          2: begin Step := 'GetVariables'; GetVariables; end;
+        else
+          Step := 'GetConstants';
+          GetConstants;
+        end;
+      except
+        on E: Exception do
+        begin
+          Logger.Error('TFindUnitParser.Process: Trying to parse %s. Msg: %s | Step: %s', [FFilePath, E.Message, Step]);
+          {$IFDEF RAISEMAD} raise; {$ENDIF}
+        end;
+      end;
   except
     on E: Exception do begin
       Logger.Error('TFindUnitParser.Process: Trying to parse %s. Msg: %s | Step: %s', [FFilePath, E.Message, Step]);
+      // The partial item is not returned: free it (it used to leak).
+      FreeAndNil(FResultItem);
       Result := nil;
 {$IFDEF RAISEMAD}
       raise;

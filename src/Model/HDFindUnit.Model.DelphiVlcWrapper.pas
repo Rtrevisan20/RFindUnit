@@ -38,57 +38,49 @@ var
 
 { TDelphiVLCWrapper }
 
-function EnumChildProc(AHandle: THandle; Params: integer): BOOL; stdcall;
+function EnumChildProc(AHandle: HWND; Params: LPARAM): BOOL; stdcall;
 var
   Buffer: array[0..255] of Char;
-  Caption: array[0..255] of Char;
-  Item: string;
 begin
-  if FFound then
-    Exit(False);
-
+  // EnumChildWindows already walks all descendants: no recursion needed.
   Result := True;
-  GetClassName(AHandle, Buffer, SizeOf(Buffer)-1);
-  SendMessage(AHandle, WM_GETTEXT, 256, Integer(@Caption));
-
-  Item := Buffer;
-
-  if Item = 'TEditControl' then
+  GetClassName(AHandle, Buffer, Length(Buffer) - 1);
+  if (string(Buffer) = 'TEditControl') and IsWindowVisible(AHandle) then
   begin
     FEditHandler := AHandle;
     FFound := True;
-    Exit;
+    Result := False;
   end;
-
-  EnumChildWindows(AHandle, @EnumChildProc, 0)
 end;
 
 class procedure TDelphiVLCWrapper.FindEditorHandle;
 var
-  DelphiHand: Cardinal;
+  DelphiHand: HWND;
 begin
+  // Searched again on every call: the editor window changes (docked/floating
+  // editors, closed views), so a cached handle goes stale.
   FFound := False;
+  FEditHandler := 0;
   DelphiHand := FindWindow('TAppBuilder', nil);
-  EnumChildWindows(DelphiHand, @EnumChildProc, 0);
-  FFound := True;
+  if DelphiHand <> 0 then
+    EnumChildWindows(DelphiHand, @EnumChildProc, 0);
 end;
 
 class function TDelphiVLCWrapper.GetEditorRect: TRect;
 begin
-  if not FFound then
-    FindEditorHandle;
-  if not Winapi.Windows.GetWindowRect(FEditHandler, Result) then
+  FindEditorHandle;
+  if (not FFound) or (not Winapi.Windows.GetWindowRect(FEditHandler, Result)) then
   begin
     Result.Left := 20;
     Result.Top := 20;
     Result.Right := 20;
+    Result.Bottom := 20;
   end;
 end;
 
 class function TDelphiVLCWrapper.GetEditorControlHandle: THandle;
 begin
-  if not FFound then
-    FindEditorHandle;
+  FindEditorHandle;
   Result := FEditHandler;
 end;
 {$ENDIF}
