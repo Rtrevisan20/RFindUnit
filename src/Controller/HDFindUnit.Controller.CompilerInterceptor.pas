@@ -89,6 +89,8 @@ begin
      (CompilerInterceptor.FNotifierIndex > -1) and
      Supports(BorlandIDEServices, IOTAServices, Services) then
     Services.RemoveNotifier(CompilerInterceptor.FNotifierIndex);
+  // The IDE held the last reference: the object is gone now.
+  CompilerInterceptor := nil;
 end;
 
 initialization

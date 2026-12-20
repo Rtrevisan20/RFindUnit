@@ -30,7 +30,13 @@ implementation
 type
   TRFindUnitLazarusMain = class
   private
+    // TEnvironmentController is a TInterfacedObject: FEnvIntf holds the
+    // reference that keeps it alive. Without it the first interface
+    // reference taken elsewhere (e.g. TUnsedUsesProcessor.SetEnvControl)
+    // would drop the refcount back to 0 and free the controller.
     FEnvControl: TEnvironmentController;
+    FEnvIntf: IRFUEnvironmentController;
+    procedure EnsureEnvControl;
     procedure OpenFindUnit(Sender: TObject);
     procedure OpenSettings(Sender: TObject);
     procedure RunOrganizeUses(Sender: TObject);
@@ -48,68 +54,72 @@ procedure Register;
 var
   Category: TIDECommandCategory;
   Command: TIDECommand;
+  RFUMenu: TIDEMenuSection;
 begin
   RFindUnitLazarusMain := TRFindUnitLazarusMain.Create;
 
   Category := RegisterIDECommandCategory(nil, 'HDFindUnit', 'RFindUnit');
+
+  RFUMenu := RegisterIDESubMenu(itmCustomTools, 'HDFindUnitMenu', 'RFindUnit');
+
   Command := RegisterIDECommand(
     Category,
     'HDFindUnit.FindUnit',
-    Translation.GetMenuTitle,
+    Translation.GetMenuSearchUnit,
     VK_A,
     [ssCtrl, ssShift],
     RFindUnitLazarusMain.OpenFindUnit
   );
 
-  RegisterIDEMenuCommand(itmCustomTools, 'HDFindUnitFindUnit', Translation.GetMenuTitle,
+  RegisterIDEMenuCommand(RFUMenu, 'HDFindUnitFindUnit', Translation.GetMenuSearchUnit,
+    nil, nil, Command);
+
+  Command := RegisterIDECommand(
+    Category,
+    'HDFindUnit.OrganizeUses',
+    Translation.GetMenuOrganizeUses,
+    VK_U,
+    [ssCtrl, ssShift],
+    RFindUnitLazarusMain.RunOrganizeUses
+  );
+
+  RegisterIDEMenuCommand(RFUMenu, 'HDFindUnitOrganizeUses', Translation.GetMenuOrganizeUses,
+    nil, nil, Command);
+
+  Command := RegisterIDECommand(
+    Category,
+    'HDFindUnit.UnusedUses',
+    Translation.GetMenuUnusedUses,
+    VK_N,
+    [ssCtrl, ssShift],
+    RFindUnitLazarusMain.RunUnusedUses
+  );
+
+  RegisterIDEMenuCommand(RFUMenu, 'HDFindUnitUnusedUses', Translation.GetMenuUnusedUses,
     nil, nil, Command);
 
   Command := RegisterIDECommand(
     Category,
     'HDFindUnit.Settings',
     Translation.GetSettingsTitle,
-    0,
-    [],
+    VK_K,
+    [ssCtrl, ssShift],
     RFindUnitLazarusMain.OpenSettings
   );
 
-  RegisterIDEMenuCommand(itmCustomTools, 'HDFindUnitSettings', Translation.GetSettingsTitle,
-    nil, nil, Command);
-
-  Command := RegisterIDECommand(
-    Category,
-    'HDFindUnit.OrganizeUses',
-    Translation.GetSettingsOrganizeUses,
-    VK_U,
-    [ssCtrl, ssShift],
-    RFindUnitLazarusMain.RunOrganizeUses
-  );
-
-  RegisterIDEMenuCommand(itmCustomTools, 'HDFindUnitOrganizeUses', Translation.GetSettingsOrganizeUses,
+  RegisterIDEMenuCommand(RFUMenu, 'HDFindUnitSettings', Translation.GetSettingsTitle,
     nil, nil, Command);
 
   Command := RegisterIDECommand(
     Category,
     'HDFindUnit.AutoImport',
-    Translation.GetSettingsEnabled,
+    Translation.GetMenuImportMissingUnits,
     VK_I,
     [ssCtrl, ssShift],
     RFindUnitLazarusMain.RunAutoImport
   );
 
-  RegisterIDEMenuCommand(itmCustomTools, 'HDFindUnitAutoImport', Translation.GetSettingsEnabled,
-    nil, nil, Command);
-
-  Command := RegisterIDECommand(
-    Category,
-    'HDFindUnit.UnusedUses',
-    Translation.GetSettingsUnusedUses,
-    VK_L,
-    [ssCtrl, ssShift],
-    RFindUnitLazarusMain.RunUnusedUses
-  );
-
-  RegisterIDEMenuCommand(itmCustomTools, 'HDFindUnitUnusedUses', Translation.GetSettingsUnusedUses,
+  RegisterIDEMenuCommand(RFUMenu, 'HDFindUnitAutoImport', Translation.GetMenuImportMissingUnits,
     nil, nil, Command);
 end;
 
@@ -120,9 +130,18 @@ begin
   TSettings.ReloadSettings;
 end;
 
+procedure TRFindUnitLazarusMain.EnsureEnvControl;
+begin
+  if FEnvControl <> nil then
+    Exit;
+  FEnvControl := TEnvironmentController.Create;
+  FEnvIntf := FEnvControl;
+end;
+
 destructor TRFindUnitLazarusMain.Destroy;
 begin
-  FEnvControl.Free;
+  FEnvControl := nil;
+  FEnvIntf := nil;
   inherited Destroy;
 end;
 
@@ -143,8 +162,7 @@ begin
   if not GlobalSettings.OrganizeUses then
     Exit;
 
-  if FEnvControl = nil then
-    FEnvControl := TEnvironmentController.Create;
+  EnsureEnvControl;
 
   FEnvControl.OrganizeUses;
   TfrmMessage.ShowInfoToUser(Translation.GetOrganizeUsesDone + ' ' + Translation.GetOrganizeUsesWarning);
@@ -152,8 +170,7 @@ end;
 
 procedure TRFindUnitLazarusMain.RunAutoImport(Sender: TObject);
 begin
-  if FEnvControl = nil then
-    FEnvControl := TEnvironmentController.Create;
+  EnsureEnvControl;
 
   FEnvControl.ImportMissingUnits;
   FEnvControl.ForceLoadProjectPath;
@@ -167,8 +184,7 @@ var
   UnusedUses: TUnsedUsesProcessor;
   ResultMsg: string;
 begin
-  if FEnvControl = nil then
-    FEnvControl := TEnvironmentController.Create;
+  EnsureEnvControl;
 
   ActiveEdit := nil;
   if SourceEditorManagerIntf <> nil then
@@ -204,7 +220,9 @@ begin
       UnusedUses.SetEnvControl(EnvControl);
       UnusedUses.Process;
 
-      if not UnusedUses.HasUnusedUses then
+      if not UnusedUses.Processed then
+        ResultMsg := Translation.GetUnusedUsesError(UnusedUses.ErrorMessage)
+      else if not UnusedUses.HasUnusedUses then
         ResultMsg := Translation.GetUnusedUsesAllUsed
       else
         ResultMsg := Translation.GetUnusedUsesUnused(UnusedUses.GetUnusedUsesAsString);
@@ -227,8 +245,7 @@ var
   SelectedText: TStringPosition;
   ActiveEdit: TSourceEditorInterface;
 begin
-  if FEnvControl = nil then
-    FEnvControl := TEnvironmentController.Create;
+  EnsureEnvControl;
 
   FEnvControl.ForceLoadProjectPath;
 
@@ -237,7 +254,12 @@ begin
   if SourceEditorManagerIntf <> nil then begin
     ActiveEdit := SourceEditorManagerIntf.ActiveEditor;
     if (ActiveEdit <> nil) and ActiveEdit.SelectionAvailable then
+    begin
       SelectedText.Value := Trim(ActiveEdit.Selection);
+      // 1-based line, the same as GetWordAtCursor: decides interface x
+      // implementation for the new unit.
+      SelectedText.Line := ActiveEdit.BlockBegin.Y;
+    end;
   end;
 
   if SelectedText.Value = '' then
@@ -251,4 +273,4 @@ begin
   end;
 end;
 
-end.
+end.

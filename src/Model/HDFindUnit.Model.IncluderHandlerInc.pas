@@ -4,6 +4,7 @@ interface
 
 uses
   Classes,
+  SyncObjs,
 
   Generics.Collections,
 
@@ -20,6 +21,8 @@ type
   private
     FIncList: TObjectDictionary<string, TIncItem>;
     FPossiblePaths: TStringList;
+    // GetIncludeFileContent is called by the parallel parser threads.
+    FLock: TCriticalSection;
 
     procedure GenerateIncList;
   public
@@ -48,12 +51,14 @@ begin
   FIncList := TObjectDictionary<string, TIncItem>.Create{([doOwnsValues])};
   FPossiblePaths := TStringList.Create;
   FPossiblePaths.Text := PossiblePaths;
+  FLock := TCriticalSection.Create;
 end;
 
 destructor TIncludeHandlerInc.Destroy;
 begin
   FPossiblePaths.Free;
   FIncList.Free;
+  FLock.Free;
   inherited;
 end;
 
@@ -84,7 +89,12 @@ begin
         IncItem.Content := '';
         IncItem.FilePath := FilePath;
 
-        FIncList.AddOrSetValue(FileName, IncItem);
+        FLock.Acquire;
+        try
+          FIncList.AddOrSetValue(FileName, IncItem);
+        finally
+          FLock.Release;
+        end;
       end;
       Return.Free
     except
@@ -107,8 +117,13 @@ begin
   FileName := '';
   Result := False;
 
-  if not FIncList.TryGetValue(UpperCase(IncludeName), ItemInc) then
-    Exit;
+  FLock.Acquire;
+  try
+    if not FIncList.TryGetValue(UpperCase(IncludeName), ItemInc) then
+      Exit;
+  finally
+    FLock.Release;
+  end;
 
   if ItemInc.Loaded then
   begin
@@ -124,7 +139,12 @@ begin
       FileInc.LoadFromFile(ItemInc.FilePath);
       ItemInc.Content := FileInc.Text;
       ItemInc.Loaded := True;
-      FIncList.AddOrSetValue(UpperCase(IncludeName), ItemInc);
+      FLock.Acquire;
+      try
+        FIncList.AddOrSetValue(UpperCase(IncludeName), ItemInc);
+      finally
+        FLock.Release;
+      end;
     except
       Exit;
     end;

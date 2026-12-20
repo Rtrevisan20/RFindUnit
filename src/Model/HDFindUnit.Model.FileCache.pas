@@ -60,6 +60,7 @@ type
     function GetPasFile(FilePath: string): TPasFile;
     function ExtractPasFile(FilePath: string): TPasFile;
     function ContainsFilePath(FilePath: string): Boolean;
+    function UnitFileExists(const PasName: string): Boolean;
 
     property Units: TUnits read FUnits write SetUnits;
     property Ready: Boolean read FReady write FReady;
@@ -129,8 +130,12 @@ var
 begin
   FRc.Acquire;
   try
-    Item := FUnits.ExtractPair(FilePath);
-    Result := Item.Value;
+    Result := nil;
+    if FUnits <> nil then
+    begin
+      Item := FUnits.ExtractPair(FilePath);
+      Result := Item.Value;
+    end;
   finally
     FRc.Release;
   end;
@@ -140,12 +145,21 @@ function TUnitsController.GetFindInfo(const SearchString: string): TStringList;
 var
   Search: TSearchString;
 begin
-  Search := TSearchString.Create(FUnits);
+  // Locked: a background scan may replace FUnits (SetUnits) while the UI
+  // thread searches, and the old TUnits is reused/freed by the worker.
+  FRc.Acquire;
   try
-    Search.MatchCache := FMatchSearchCache;
-    Result := Search.GetMatch(SearchString);
+    if FUnits = nil then
+      Exit(TStringList.Create);
+    Search := TSearchString.Create(FUnits);
+    try
+      Search.MatchCache := FMatchSearchCache;
+      Result := Search.GetMatch(SearchString);
+    finally
+      Search.Free;
+    end;
   finally
-    Search.Free;
+    FRc.Release;
   end;
 end;
 
@@ -153,12 +167,21 @@ function TUnitsController.GetFindInfoFullMatch(const SearchString: string): TStr
 var
   Search: TSearchString;
 begin
-  Search := TSearchString.Create(FUnits);
+  // Locked: a background scan may replace FUnits (SetUnits) while the UI
+  // thread searches, and the old TUnits is reused/freed by the worker.
+  FRc.Acquire;
   try
-    Search.FullMatchCache := FFullMatchSearchCache;
-    Result := Search.GetFullMatch(SearchString);
+    if FUnits = nil then
+      Exit(TStringList.Create);
+    Search := TSearchString.Create(FUnits);
+    try
+      Search.FullMatchCache := FFullMatchSearchCache;
+      Result := Search.GetFullMatch(SearchString);
+    finally
+      Search.Free;
+    end;
   finally
-    Search.Free;
+    FRc.Release;
   end;
 end;
 
@@ -256,7 +279,9 @@ function TUnitsController.GetPasFile(FilePath: string): TPasFile;
 begin
   FRc.Acquire;
   try
-    FUnits.TryGetValue(FilePath, Result);
+    Result := nil;
+    if FUnits <> nil then
+      FUnits.TryGetValue(FilePath, Result);
   finally
     FRc.Release;
   end;
@@ -272,12 +297,27 @@ begin
   end;
 end;
 
+function TUnitsController.UnitFileExists(const PasName: string): Boolean;
+begin
+  FRc.Acquire;
+  try
+    Result := (FUnits <> nil) and FUnits.FileExists(PasName);
+  finally
+    FRc.Release;
+  end;
+end;
+
 procedure TUnitsController.SetUnits(const Value: TUnits);
 begin
-  FUnits := Value;
-  FMatchSearchCache := TSearchStringCache.Create;
-  FFullMatchSearchCache := TSearchStringCache.Create;
-  BuildElementIndex;
+  FRc.Acquire;
+  try
+    FUnits := Value;
+    FMatchSearchCache := TSearchStringCache.Create;
+    FFullMatchSearchCache := TSearchStringCache.Create;
+    BuildElementIndex;
+  finally
+    FRc.Release;
+  end;
 end;
 
 { TUnits }
@@ -298,8 +338,15 @@ begin
 end;
 
 destructor TUnits.Destroy;
+var
+  PasFile: TPasFile;
 begin
-
+  // TUnits owns its TPasFile items (an item taken out with ExtractPair is
+  // no longer owned).
+  for PasFile in FUnitsPath.Values do
+    PasFile.Free;
+  FUnitsPath.Free;
+  FUniqueUnitNames.Free;
   inherited;
 end;
 
@@ -321,6 +368,13 @@ var
 begin
   CurUnitName := UpperCase(ExtractFileName(Key));
   Result := FUniqueUnitNames.TryGetValue(CurUnitName, OutputValue);
+  // FPC units may be .pp files.
+  if (not Result) and (ExtractFileExt(CurUnitName) = '.PAS') then
+  begin
+    Result := FUniqueUnitNames.TryGetValue(ChangeFileExt(CurUnitName, '.PP'), OutputValue);
+    if Result then
+      Exit;
+  end;
   if not Result then
   begin
     DotPos := Pos('.', CurUnitName);

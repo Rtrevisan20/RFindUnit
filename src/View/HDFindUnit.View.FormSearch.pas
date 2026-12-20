@@ -8,9 +8,7 @@ uses
   HDFindUnit.Model.Header,
   HDFindUnit.Model.Interf.Translation,
   HDFindUnit.Model.Translation,
-{$IFNDEF FPC}
   HDFindUnit.View.FormSettings,
-{$ENDIF}
   Classes,
   Buttons,
   Controls,
@@ -49,15 +47,11 @@ type
     btnRefreshProject: TSpeedButton;
     btnRefreshLibraryPath: TSpeedButton;
     btnAdd: TButton;
-{$IFNDEF FPC}
-    btnProcessDCUs: TSpeedButton;
-{$ENDIF}
+    btnConfig: TButton;
     pnlMsg: TPanel;
     lblMessage: TLabel;
 {$IFNDEF FPC}
-    btnConfig: TButton;
     ilImages: TImageList;
-    lblWarnDcuDecompi: TLabel;
 {$ENDIF}
     procedure FormShow(Sender: TObject);
     procedure edtSearchKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -76,13 +70,8 @@ type
     procedure chkSearchLibraryPathClick(Sender: TObject);
     procedure btnRefreshProjectClick(Sender: TObject);
     procedure btnRefreshLibraryPathClick(Sender: TObject);
-{$IFNDEF FPC}
-    procedure btnProcessDCUsClick(Sender: TObject);
-{$ENDIF}
     procedure FormCreate(Sender: TObject);
-{$IFNDEF FPC}
     procedure btnConfigClick(Sender: TObject);
-{$ENDIF}
     procedure lstResultClick(Sender: TObject);
   private
     FEnvControl: TEnvironmentController;
@@ -113,10 +102,6 @@ type
     procedure LoadConfigs;
 
     procedure SelectTheMostSelectableItem;
-{$IFNDEF FPC}
-    procedure ProcessDCUFiles;
-    function CanProcessDCUFiles: Boolean;
-{$ENDIF}
     procedure DisplayMessageToMuchResults(Show: Boolean);
 
     procedure LoadCurrentFile;
@@ -150,10 +135,8 @@ uses
   Graphics,
   SysUtils
 {$IFNDEF FPC}
-  ,HDFindUnit.Model.DcuDecompiler
   ,ToolsAPI
   ,Winapi.Messages
-  ,Winapi.ShellAPI
 {$ENDIF};
 
 {$IFDEF FPC}
@@ -196,15 +179,18 @@ begin
     if Settings.SettingFormHeight > 0 then
       Self.Height := Settings.SettingFormHeight;
 
-    if Settings.SettingFormStartPosX > 0 then
+    // Integer (not Cardinal): a monitor on the left has negative X. The
+    // saved point is used only if it is still on the virtual desktop
+    // (a monitor may have been removed).
+    if ((Settings.SettingFormStartPosX <> 0) or (Settings.SettingFormStartPosY <> 0))
+      and (Settings.SettingFormStartPosX >= Screen.DesktopLeft)
+      and (Settings.SettingFormStartPosY >= Screen.DesktopTop)
+      and (Settings.SettingFormStartPosX < Screen.DesktopLeft + Screen.DesktopWidth - 50)
+      and (Settings.SettingFormStartPosY < Screen.DesktopTop + Screen.DesktopHeight - 50) then
+    begin
       Self.Left := Settings.SettingFormStartPosX;
-
-    if Settings.SettingFormStartPosY > 0 then
       Self.Top := Settings.SettingFormStartPosY;
-
-{$IFNDEF FPC}
-    lblWarnDcuDecompi.Visible := not Settings.RanOnceDcuDecompiler;
-{$ENDIF}
+    end;
   finally
     Settings.Free;
   end;
@@ -228,7 +214,9 @@ var
   SelectedClass: string;
 begin
   GetSelectedItem(SelectedUnit, SelectedClass);
-  if SelectedUnit = '' then
+  // No source editor (e.g. the form designer was focused when the search
+  // was opened): there is no file to add the unit to.
+  if (SelectedUnit = '') or (FFileEditor = nil) then
     Exit;
 
   ShowTextOnScreen(SelectedUnit);
@@ -259,12 +247,25 @@ begin
     Close;
     Handled := True;
   end
-  else if (Key in [VK_UP, VK_DOWN]) then
+  else if (Key in [VK_UP, VK_DOWN]) and (ActiveControl <> lstResult) then
   begin
-    lstResult.SetFocus;
+    // From the search box: move the selection and go to the list. Inside
+    // the list the key is left alone, so the list navigates normally.
+    if lstResult.Items.Count > 0 then
+    begin
+      if lstResult.ItemIndex < 0 then
+        lstResult.ItemIndex := 0
+      else if (Key = VK_DOWN) and (lstResult.ItemIndex < lstResult.Items.Count - 1) then
+        lstResult.ItemIndex := lstResult.ItemIndex + 1
+      else if (Key = VK_UP) and (lstResult.ItemIndex > 0) then
+        lstResult.ItemIndex := lstResult.ItemIndex - 1;
+      lstResult.Selected[lstResult.ItemIndex] := True;
+    end;
+    if lstResult.CanFocus then
+      lstResult.SetFocus;
     Handled := True;
   end
-  else if (ssCtrl in Shift) and (Key = Ord('A')) then
+  else if (ssCtrl in Shift) and (Key = Ord('A')) and (ActiveControl = edtSearch) then
   begin
     edtSearch.SelectAll;
     Handled := True;
@@ -282,7 +283,11 @@ end;
 {$ELSE}
 procedure TfrmFindUnit.aevKeysMessage(var Msg: tagMSG; var Handled: Boolean);
 begin
-  if Msg.message = WM_KEYDOWN then
+  // TApplicationEvents.OnMessage sees every message of the IDE and this form
+  // is not modal: only keys sent to this form (or its controls) are ours,
+  // otherwise typing in the code editor would go to the search box.
+  if (Msg.message = WM_KEYDOWN) and HandleAllocated
+    and ((Msg.hwnd = Handle) or IsChild(Handle, Msg.hwnd)) then
     ProcessKeyCommand(Msg, Handled);
 end;
 
@@ -319,73 +324,24 @@ begin
   AddUnit;
 end;
 
-{$IFNDEF FPC}
 procedure TfrmFindUnit.btnConfigClick(Sender: TObject);
+{$IFNDEF FPC}
 begin
   FfrmConfig := TfrmSettings.Create(Self);
   FfrmConfig.ShowModal;
   FfrmConfig := nil;
 end;
 
-procedure TfrmFindUnit.btnProcessDCUsClick(Sender: TObject);
-begin
-  if CanProcessDCUFiles then
-    ProcessDCUFiles;
-end;
-
-function TfrmFindUnit.CanProcessDCUFiles: Boolean;
-const
-  MESGEM =
-      'O dcu32int.exe n'#227'o foi encontrado. Deve estar em %s . Se voc'#234' baixar o fonte do projeto voc'#234' vai '
-          + 'encontre-o em {PATH}\RFindUnit\Thirdy\Dcu32Int\dcu32int.exe . Copie o execut'#225'vel e cole no %s, e '
-          + 'tente executar este comando novamente. Se voc'#234' n'#227'o sabe onde encontrar este execut'#225'vel posso te enviar '
-          + 'para a p'#225'gina do projeto, voc'#234' quer que eu abra para voc'#234' ?';
+{$ELSE}
 var
-  ForMessage: string;
-  MesDlg: TForm;
+  SettingsForm: TfrmSettings;
 begin
-  Result := True;
-  if Dcu32IntExecutableExists then
-    Exit;
-
-  Result := False;
-
-  ForMessage := GetDcu32ExecutablePath;
-  ForMessage := Format(MESGEM, [ForMessage, ForMessage]);
-
-  MesDlg := CreateMessageDialog(ForMessage, mtError, [mbCancel, mbYes]);
+  SettingsForm := TfrmSettings.Create(nil);
   try
-    MesDlg.Width := 900;
-    MesDlg.Position := poScreenCenter;
-    MesDlg.ShowModal;
-
-    if MesDlg.ModalResult <> mrYes then
-      Exit;
-
+    SettingsForm.ShowModal;
   finally
-    MesDlg.Free;
+    SettingsForm.Free;
   end;
-
-  ShellExecute(0, 'open', PChar('https://github.com/rfrezino/RFindUnit/'), nil, nil, SW_SHOWNORMAL);
-end;
-
-procedure TfrmFindUnit.ProcessDCUFiles;
-var
-  Settings: TSettings;
-begin
-  if MessageDlg(Translation.GetDCUConfirmMessage, mtWarning, [mbCancel, mbYes], 0) <> mrYes then
-    Exit;
-
-  btnProcessDCUs.Enabled := False;
-  FEnvControl.ProcessDCUFiles;
-
-  Settings := TSettings.Create;
-  try
-    Settings.RanOnceDcuDecompiler := True;
-  finally
-    Settings.Free;
-  end;
-  ConfigureForm;
 end;
 {$ENDIF}
 
@@ -571,9 +527,10 @@ begin
   btnAdd.Caption := Translation.GetFormSearchAdd;
   btnRefreshProject.Caption := Translation.GetFormSearchRefresh;
   btnRefreshLibraryPath.Caption := Translation.GetFormSearchRefresh;
+{$IFDEF FPC}
+  btnConfig.Caption := Translation.GetSettingsTitle;
+{$ENDIF}
 {$IFNDEF FPC}
-  btnProcessDCUs.Caption := Translation.GetFormSearchProcessDCU;
-  lblWarnDcuDecompi.Caption := Translation.GetFormSearchDCUWarning;
 {$ENDIF}
   chkSearchLibraryPath.Caption := Translation.GetFormSearchSearchLibraryPath;
   chkSearchProjectFiles.Caption := Translation.GetFormSearchSearchProject;
@@ -620,7 +577,10 @@ procedure TfrmFindUnit.LoadCurrentFile;
 var
   CurEditor: IOTASourceEditor;
 begin
+  FreeAndNil(FFileEditor);
   CurEditor := OtaGetCurrentSourceEditor;
+  if CurEditor = nil then
+    Exit;
   FFileEditor := TSourceFileEditor.Create(CurEditor);
   FFileEditor.Prepare;
 end;
@@ -633,8 +593,7 @@ end;
 
 procedure TfrmFindUnit.lstResultDblClick(Sender: TObject);
 begin
-  AddUnit;
-  Close;
+  AddUnit; // AddUnit already closes the form
 end;
 
 procedure TfrmFindUnit.SaveConfigs;
@@ -667,7 +626,7 @@ end;
 
 procedure TfrmFindUnit.SetSearch(Filter: TStringPosition);
 begin
-  if GlobalSettings.AlwaysUseInterfaceSection then begin
+  if GlobalSettings.AlwaysUseInterfaceSection or (FFileEditor = nil) then begin
     rbImplementation.Checked := False;
     rbInterface.Checked := True;
   end
@@ -687,9 +646,6 @@ var
   BecameReady: Boolean;
 begin
   BecameReady := False;
-{$IFNDEF FPC}
-  btnProcessDCUs.Enabled := not FEnvControl.ProcessingDCU;
-{$ENDIF}
   CheckLoadingStatus(
       FEnvControl.IsProjectsUnitReady,
       FEnvControl.GetProjectPathStatus,

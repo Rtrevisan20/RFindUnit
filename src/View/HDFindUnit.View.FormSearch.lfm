@@ -194,6 +194,16 @@ object frmFindUnit: TfrmFindUnit
       TabOrder = 1
       OnClick = btnAddClick
     end
+    object btnConfig: TButton
+      Left = 387
+      Height = 25
+      Top = 16
+      Width = 85
+      Anchors = [akTop, akRight]
+      Caption = 'Configurações'
+      TabOrder = 4
+      OnClick = btnConfigClick
+    end
   end
   object tmrLoadedItens: TTimer
     Interval = 100

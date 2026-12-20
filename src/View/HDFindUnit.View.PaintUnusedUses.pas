@@ -14,6 +14,7 @@ uses
   System.Generics.Collections,
   System.IOUtils,
   System.RegularExpressions,
+  HDFindUnit.Utils,
   System.SyncObjs,
   System.SysUtils,
   System.Threading,
@@ -163,6 +164,7 @@ destructor TRfPaintUnsuedUses.Destroy;
 begin
   RemoveNotifier;
   FRcDir.Free;
+  HourGlass.Free; // one PNG per instance, it used to leak
   inherited;
 end;
 
@@ -194,6 +196,8 @@ var
   I: Integer;
   FBackgroundColor: TColor;
   Line: string;
+  MaskedLine: string;
+  MaskState: Integer;
   RegReturn: TMatchCollection;
   Match: TMatch;
 
@@ -219,8 +223,25 @@ var
     Canvas.FillRect(OutRect);
   end;
 
+  function HasRealUnused: Boolean;
+  var
+    K: Integer;
+  begin
+    Result := False;
+    if FUnusedUses = nil then
+      Exit;
+    for K := 0 to FUnusedUses.Count - 1 do
+      if FUnusedUses[K].UnusedType = uetUnused then
+        Exit(True);
+  end;
+
 begin
   if not GlobalSettings.EnableUnusedUsesHighlight then
+    Exit;
+
+  // File outside the indexed project/library: nothing was analysed, so no
+  // status icon (a green check would claim all units are used).
+  if FNotIndexed then
     Exit;
 
   {$Region 'Paint the left status'}
@@ -235,7 +256,7 @@ begin
         Canvas.Draw(LineRect.Left, LineRect.Top, HourGlass);
       Exit;
     end
-    else if (FProcessed = uspComplete) and (FUnusedUses.Count = 0) then
+    else if (FProcessed = uspComplete) and (not HasRealUnused) then
     begin
       TFindUnitImageRepository.GetCheckOkSVG.PaintTo(Canvas.Handle,
         MakeRect(Single(LineRect.Left), Single(LineRect.Top), 24, 24), nil, 0);
@@ -253,12 +274,16 @@ begin
   try
     if (FUsesStartLine = LineNumber) then
     begin
-      if (FProcessed = uspComplete) and (FUnusedUses.Count > 0) then
+      // Only units really unused (not the grey/yellow "cannot verify" ones)
+      // make the warning icon, the same rule as the Ctrl+Shift+L message.
+      if (FProcessed = uspComplete) and HasRealUnused then
         TFindUnitImageRepository.GetCheckWarningsSVG.PaintTo(Canvas.Handle,
           MakeRect(Single(LineRect.Left), Single(LineRect.Top), 24, 24), nil, 0)
     end;
 
     Line := string(LineText);
+    MaskState := 0;
+    MaskedLine := MaskPascalLine(Line, MaskState);
     for I := 0 to FUnusedUses.Count -1 do
     begin
       case FUnusedUses[I].UnusedType of
@@ -268,7 +293,11 @@ begin
         FBackgroundColor := clWebOrange;
       end;
 
-      RegReturn := TRegEx.Matches(Line, '\b' + FUnusedUses[I].Name + '[^<.>]');
+      // Whole qualified name only (not "Forms" inside "Vcl.Forms"), dots
+      // escaped, and searched in the line with comments/strings masked so
+      // a name inside a comment is not painted.
+      RegReturn := TRegEx.Matches(MaskedLine,
+        '(?<![\w.])' + TRegEx.Escape(FUnusedUses[I].Name) + '(?![\w.])', [roIgnoreCase]);
       if RegReturn.Count > 0 then
         for Match in RegReturn do
           DrawColor(FUnusedUses[I].Name, clRed, FUnusedUses[I], Match);
@@ -282,8 +311,14 @@ procedure TRfPaintUnsuedUses.ProcessFileInformation;
 var
   Task: ITask;
   PaintSelf: TRfPaintUnsuedUses;
+  KeepAlive: IInterface;
+  TaskEnv: IRFUEnvironmentController;
+  TaskFileName: string;
   CurModification: TDateTime;
 begin
+  if EnvControl = nil then
+    Exit;
+
   if not FileExists(FFileName) then
   begin
     FProcessed := uspPending;
@@ -329,6 +364,12 @@ begin
 
   Logger.Debug('Unused : CAll the thread ' + FFileName);
   PaintSelf := Self;
+  // Interface references captured by the task: they keep this notifier and
+  // the controller alive even if the editor is closed (or the package
+  // unloaded) while the analysis is running.
+  KeepAlive := Self;
+  TaskEnv := EnvControl;
+  TaskFileName := FFileName;
 
   Task := TTask.Create(
     procedure ()
@@ -336,26 +377,32 @@ begin
       UnusedUnit: TUnsedUsesProcessor;
       TimeSpent: TStopWatch;
     begin
-      PaintSelf.SetUnsuedUses(nil);
+      UnusedUnit := nil;
       try
-        TimeSpent := TStopwatch.StartNew;
-        Logger.Debug('Unused Process file: ' + FFileName);
-        UnusedUnit := TUnsedUsesProcessor.Create(FFileName);
-        UnusedUnit.SetEnvControl(EnvControl);
-        UnusedUnit.Process;
-        Logger.Debug('unused setting the value 1');
-        PaintSelf.SetUnsuedUses(UnusedUnit.UnusedUses);
-        Logger.Debug('unused setting the value 2');
-        PaintSelf.SetUsesStartLine(UnusedUnit.UsesStartLine);
-        Logger.Debug('unused setting the value 3');
+        try
+          PaintSelf.SetUnsuedUses(nil);
+          TimeSpent := TStopwatch.StartNew;
+          Logger.Debug('Unused Process file: ' + TaskFileName);
+          UnusedUnit := TUnsedUsesProcessor.Create(TaskFileName);
+          UnusedUnit.SetEnvControl(TaskEnv);
+          UnusedUnit.Process;
+          PaintSelf.SetUnsuedUses(UnusedUnit.UnusedUses);
+          PaintSelf.SetUsesStartLine(UnusedUnit.UsesStartLine);
+          TimeSpent.Stop;
+          if TimeSpent.ElapsedMilliseconds > 1000 then
+            Logger.Debug('Time spent on file ' + TaskFileName + '. Secs ' + IntToStr(TimeSpent.ElapsedMilliseconds div 1000));
+        except
+          on e: exception do
+            Logger.Error('Unused process error: ' + e.Message);
+        end;
+      finally
         UnusedUnit.Free;
-        FProcessed := uspComplete;
-        TimeSpent.Stop;
-        if TimeSpent.ElapsedMilliseconds > 1000 then
-          Logger.Debug('Time spent on file ' + FFileName + '. Secs ' + IntToStr(TimeSpent.ElapsedMilliseconds div 1000));
-      except
-        on e: exception do
-          Logger.Error(e.Message);
+        // Always leave the running state, also on errors (no eternal
+        // hourglass). A new modification of the file triggers a new run.
+        PaintSelf.FProcessed := uspComplete;
+        PaintSelf.FNeedRepaint := True;
+        KeepAlive := nil;
+        TaskEnv := nil;
       end;
     end
   );

@@ -15,13 +15,15 @@ uses
   HDFindUnit.Controller.Interf.EnvironmentController,
   HDFindUnit.Model.Interf.Translation,
   System.Classes,
-  Vcl.Graphics;
+  Vcl.Graphics,
+  Vcl.Menus;
 
 {$R RFindUnitSplash.res}
 type
   TRFindUnitMain = class(TNotifierObject, IOTAKeyboardBinding)
   private
     FMenusCreated: Boolean;
+    FMenuItem: TMenuItem;
     FEnvControl: TEnvironmentController;
     FProjectServiceIndex: Integer;
 
@@ -56,16 +58,15 @@ uses
   System.SysUtils,
   System.Threading,
   Vcl.Dialogs,
-  Vcl.Menus,
   Winapi.Windows;
 
 var
-  vKbIndex: Integer;
+  vKbIndex: Integer = -1;
   VFindUnit: IInterface;
   AboutBoxServices: IOTAAboutBoxServices = nil;
-  AboutBoxIndex: Integer = 0;
+  AboutBoxIndex: Integer = -1;
   vBindingServices: IOTAKeyBindingServices;
-  vIDENotifierIndex: Integer;
+  vIDENotifierIndex: Integer = -1;
 
   resourcestring
   resPackageName      = 'RFindUnit - Import Usages';
@@ -115,13 +116,15 @@ end;
 procedure UnregisterAboutBox;
 begin
   if vIDENotifierIndex >= 0 then
+  begin
     (BorlandIDEServices as IOTAServices).RemoveNotifier(vIDENotifierIndex);
-
-  if (AboutBoxIndex = 0) and Assigned(AboutBoxServices) then begin
-    AboutBoxServices.RemovePluginInfo(AboutBoxIndex);
-    AboutBoxIndex := 0;
-    AboutBoxServices := nil;
+    vIDENotifierIndex := -1;
   end;
+
+  if (AboutBoxIndex >= 0) and Assigned(AboutBoxServices) then
+    AboutBoxServices.RemovePluginInfo(AboutBoxIndex);
+  AboutBoxIndex := -1;
+  AboutBoxServices := nil;
 end;
 
 { TFormLauncher }
@@ -163,6 +166,9 @@ begin
   NewItem.Caption := Translation.GetMenuForceRegister;
   NewItem.OnClick := ForceRegisterKeys;
   RfItemMenu.Add(NewItem);
+  // Kept to be removed on unload: a menu item left behind would point to
+  // code of an unloaded package.
+  FMenuItem := NewItem;
 end;
 
 procedure TRFindUnitMain.ForceRegisterKeys(Sender: TObject);
@@ -190,12 +196,14 @@ var
   ProjectFileStorageService: IOTAProjectFileStorage;
 begin
   inherited;
+  FProjectServiceIndex := -1;
   ProjectFileStorageService := BorlandIDEServices.GetService(IOTAProjectFileStorage) as IOTAProjectFileStorage;
   FEnvControl := TEnvironmentController.Create;
   FProjectServiceIndex := ProjectFileStorageService.AddNotifier(FEnvControl);
   TRfPaintUnsuedUses.EnvControl := FEnvControl;
 
-  CompilerInterceptor.SetEnvControl(FEnvControl);
+  if CompilerInterceptor <> nil then
+    CompilerInterceptor.SetEnvControl(FEnvControl);
 
   Logger.Debug('Version ' + VERSION_STR);
 
@@ -205,10 +213,26 @@ end;
 destructor TRFindUnitMain.Destroy;
 var
   ProjectFileStorageService: IOTAProjectFileStorage;
+  RfItemMenu: TMenuItem;
 begin
+  if FMenuItem <> nil then
+  begin
+    RfItemMenu := FMenuItem.Parent;
+    FreeAndNil(FMenuItem);
+    if (RfItemMenu <> nil) and (RfItemMenu.Count = 0) then
+      RfItemMenu.Free;
+  end;
+
+  TRfPaintUnsuedUses.EnvControl := nil;
+  if CompilerInterceptor <> nil then
+    CompilerInterceptor.SetEnvControl(nil);
+
   ProjectFileStorageService := BorlandIDEServices.GetService(IOTAProjectFileStorage) as IOTAProjectFileStorage;
-  if (ProjectFileStorageService <> nil) and (FProjectServiceIndex <> 0) then
+  // The storage notifier holds the last interface reference to FEnvControl:
+  // removing it frees the controller.
+  if (ProjectFileStorageService <> nil) and (FProjectServiceIndex >= 0) then
     ProjectFileStorageService.RemoveNotifier(FProjectServiceIndex);
+  FEnvControl := nil;
   inherited;
 end;
 
@@ -276,6 +300,11 @@ begin
 
   TfrmMessage.ShowInfoToUser(Translation.GetUnusedUsesAnalyzing);
 
+  // OTA is not thread-safe: start the indexing here, on the main thread.
+  // The task below only waits for it.
+  if not EnvControl.AreDependenciasReady then
+    EnvControl.ForceRunDependencies;
+
   TTask.Run(procedure
   var
     UnusedUses: TUnsedUsesProcessor;
@@ -284,7 +313,6 @@ begin
   begin
     if not EnvControl.AreDependenciasReady then
     begin
-      EnvControl.ForceRunDependencies;
       WaitCount := 0;
       while not EnvControl.AreDependenciasReady do
       begin
@@ -317,7 +345,9 @@ begin
         UnusedUses.SetEnvControl(EnvControl);
         UnusedUses.Process;
 
-        if not UnusedUses.HasUnusedUses then
+        if not UnusedUses.Processed then
+          ResultMsg := Translation.GetUnusedUsesError(UnusedUses.ErrorMessage)
+        else if not UnusedUses.HasUnusedUses then
           ResultMsg := Translation.GetUnusedUsesAllUsed
         else
           ResultMsg := Translation.GetUnusedUsesUnused(UnusedUses.GetUnusedUsesAsString);
@@ -383,8 +413,12 @@ end;
 
 procedure Clear;
 begin
-  with (BorlandIDEServices as IOTAKeyboardServices) do
-    RemoveKeyboardBinding(vKbIndex);
+  if (vKbIndex >= 0) and Assigned(BorlandIDEServices) then
+    (BorlandIDEServices as IOTAKeyboardServices).RemoveKeyboardBinding(vKbIndex);
+  vKbIndex := -1;
+  vBindingServices := nil;
+  // Releases TRFindUnitMain (and, through its destructor, the controller).
+  VFindUnit := nil;
 end;
 
 initialization
@@ -392,6 +426,7 @@ initialization
   RegisterSplashScreen;
 
 finalization
+  Clear;
   UnregisterAboutBox;
 
 end.

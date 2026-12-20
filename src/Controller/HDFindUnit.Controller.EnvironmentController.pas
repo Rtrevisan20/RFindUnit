@@ -38,7 +38,6 @@ type
 {$ENDIF}
     IRFUEnvironmentController)
   private
-    FProcessingDCU: Boolean;
     FAutoImport: TAutoImport;
 
     FProjectUnits: TUnitsController;
@@ -49,6 +48,12 @@ type
 
     FLibraryPathLoading: Boolean;
     FProjectPathLoading: Boolean;
+    FDestroying: Boolean;
+{$IFDEF FPC}
+    // Library paths computed on the main thread (they use IDE macros) and
+    // handed to the background scan.
+    FFPCLibraryPaths: TStringList;
+{$ENDIF}
 
 {$IFNDEF FPC}
     function CreateBackgroundThread(const AProc: TThreadProcedure): TThread;
@@ -69,9 +74,6 @@ type
     procedure ProjectClosing(const ProjectOrGroup: IOTAModule);
 {$ENDIF}
 
-    {$IFNDEF FPC}
-    procedure CallProcessDcuFiles;
-{$ENDIF}
   public
     function GetName: string;
 
@@ -99,9 +101,6 @@ type
     function GetLibraryPathStatus: string;
     function GetProjectPathStatus: string;
 
-    procedure ProcessDCUFiles;
-
-    property ProcessingDCU: Boolean read FProcessingDCU;
     property AutoImport: TAutoImport read FAutoImport;
 
     procedure ImportMissingUnits(ShowNoImport: Boolean = true);
@@ -116,6 +115,62 @@ implementation
 {$IFDEF FPC}
 uses
   Windows;
+
+type
+  // FPC 3.2.2 has no anonymous methods: the background scans run in this
+  // TThread subclass, so the Lazarus IDE does not freeze while indexing.
+  // Everything that talks to the IDE is done on the main thread before.
+  TRFULoadKind = (lkLibrary, lkProject);
+
+  TRFULoadThread = class(TThread)
+  private
+    FOwner: TEnvironmentController;
+    FKind: TRFULoadKind;
+    FOldUnits: TUnits;
+    FFiles: TDictionary<string, TFileInfo>;
+    FSearchPaths: TStringList;
+  protected
+    procedure Execute; override;
+  public
+    constructor Create(AOwner: TEnvironmentController; AKind: TRFULoadKind; AOldUnits: TUnits;
+      AFiles: TDictionary<string, TFileInfo>; ASearchPaths: TStringList);
+  end;
+
+constructor TRFULoadThread.Create(AOwner: TEnvironmentController; AKind: TRFULoadKind; AOldUnits: TUnits;
+  AFiles: TDictionary<string, TFileInfo>; ASearchPaths: TStringList);
+begin
+  FOwner := AOwner;
+  FKind := AKind;
+  FOldUnits := AOldUnits;
+  FFiles := AFiles;
+  FSearchPaths := ASearchPaths;
+  inherited Create(True);
+  FreeOnTerminate := True;
+end;
+
+procedure TRFULoadThread.Execute;
+begin
+  try
+    try
+      if FKind = lkLibrary then
+        FOwner.CreateLibraryPathUnits(FOldUnits)
+      else
+      begin
+        FOwner.AddFilesFromProjectSearchPaths(FFiles, FSearchPaths);
+        FOwner.CreateProjectPathUnits(FFiles, FOldUnits);
+      end;
+    except
+      on E: Exception do
+        Logger.Error('TRFULoadThread.Execute: %s', [E.Message]);
+    end;
+  finally
+    FSearchPaths.Free;
+    if FKind = lkLibrary then
+      FOwner.FLibraryPathLoading := False
+    else
+      FOwner.FProjectPathLoading := False;
+  end;
+end;
 {$ENDIF}
 
 {$IFNDEF FPC}
@@ -181,7 +236,9 @@ begin
     Paths.StrictDelimiter := True;
     Paths.Duplicates := dupIgnore;
 
-    GetLibraryPath(Paths, '');
+    // Computed on the main thread by LoadLibraryPath (IDE macros).
+    if FFPCLibraryPaths <> nil then
+      Paths.AddStrings(FFPCLibraryPaths);
 
     if FLibraryPath = nil then
       FLibraryPath := TUnitsController.Create;
@@ -200,6 +257,8 @@ begin
   begin
     Logger.Debug('TEnvironmentController.CreateLibraryPathUnits: waiting for IOTAServices');
     Sleep(1000);
+    if FDestroying then
+      Exit;
     Inc(WaitCount);
     if WaitCount >= 30 then
     begin
@@ -216,10 +275,16 @@ begin
     Paths.Duplicates := dupIgnore;
 
     GetLibraryPath(Paths, 'Win32');
-    Paths.Add('$(BDS)\source\rtl\win');
+    // The whole Delphi source tree, with subfolders: the units of the RTL,
+    // VCL, FMX, FireDAC, DataSnap... are found even when the IDE Browsing
+    // Path is incomplete. The few units shipped only as .dcu/.dcp (TeeChart,
+    // DockForm...) have no source and are not indexed.
+    Paths.Add(RECURSIVE_PATH_MARK + '$(BDS)\source');
 
     if FLibraryPath = nil then
       FLibraryPath := TUnitsController.Create;
+    if FDestroying then
+      Exit;
     FLibraryPathWorker := TParserWorker.Create(Paths, Files, OldItems);
     FLibraryPathWorker.Start(OnFinishedLibraryPathScan);
   except
@@ -247,13 +312,19 @@ begin
     end;
   end;
 
-  if not {$IFDEF FPC}IsProjectOpened{$ELSE}(GetCurrentProject <> nil){$ENDIF} then
+  {$IFNDEF FPC}
+  // (FPC: runs in a background thread, LoadProjectPath already checked it
+  // on the main thread - the IDE must not be called from here.)
+  if GetCurrentProject = nil then
     Exit;
+  {$ENDIF}
 
   Paths := nil;
 
   if FProjectUnits = nil then
     FProjectUnits := TUnitsController.Create;
+  if FDestroying then
+    Exit;
   FProjectPathWorker  := TParserWorker.Create(Paths, NewFiles, OldFiles);
   FProjectPathWorker.Start(OnFinishedProjectPathScan);
 end;
@@ -266,11 +337,34 @@ end;
 {$ENDIF}
 
 destructor TEnvironmentController.Destroy;
+var
+  WaitCount: Integer;
 begin
-  if FProjectPathWorker <> nil then FProjectPathWorker.RemoveCallBack;
-  if FLibraryPathWorker <> nil then FLibraryPathWorker.RemoveCallBack;
+  // The indexing threads use this object (and the units controllers): stop
+  // them and wait for them before freeing anything.
+  FDestroying := True;
+  WaitCount := 0;
+  repeat
+    if FProjectPathWorker <> nil then FProjectPathWorker.RemoveCallBack;
+    if FLibraryPathWorker <> nil then FLibraryPathWorker.RemoveCallBack;
+    if not (FLibraryPathLoading or FProjectPathLoading) then
+      Break;
+    Sleep(50);
+    Inc(WaitCount);
+  until WaitCount >= 200; // 10s
+  if WaitCount >= 200 then
+    Logger.Error('TEnvironmentController.Destroy: indexing threads still running');
+
+  if WaitCount < 200 then
+  begin
+    FreeAndNil(FProjectPathWorker);
+    FreeAndNil(FLibraryPathWorker);
+  end;
 
   FAutoImport.Free;
+  {$IFDEF FPC}
+  FFPCLibraryPaths.Free;
+  {$ENDIF}
   FProjectUnits.Free;
   FLibraryPath.Free;
   inherited;
@@ -348,6 +442,10 @@ end;
 function TEnvironmentController.GetLibraryPathStatus: string;
 begin
   Result := Translation.GetStatusReady;
+  // The worker is kept after the scan (it holds the cache for the next
+  // one), so "ready" must come from the units, not from the worker.
+  if IsLibraryPathsUnitReady then
+    Exit;
   if FLibraryPathWorker <> nil then
     Result := Translation.GetStatusProcessing(FLibraryPathWorker.ParsedItems, FLibraryPathWorker.ItemsToParse);
 end;
@@ -445,11 +543,9 @@ begin
     Logger.Debug('TEnvironmentController.LoadLibraryPath: already loading');
     Exit;
   end;
-  if (FLibraryPath <> nil) and (not FLibraryPath.Ready) then
-  begin
-    Logger.Debug('TEnvironmentController.LoadLibraryPath: no');
-    Exit;
-  end;
+  // No "not Ready -> Exit" guard here: FLibraryPathLoading already stops
+  // concurrent loads, and a load that failed (exception, timeout) left Ready
+  // False forever - the library stayed "processing" until the IDE restarted.
   Logger.Debug('TEnvironmentController.LoadLibraryPath: yes');
 
   FLibraryPathLoading := True;
@@ -457,19 +553,21 @@ begin
   OldLibraryPath := nil;
   if FLibraryPath <> nil then
   begin
+    // Ready first: readers check it before touching the units.
+    FLibraryPath.Ready := False;
     OldLibraryPath := FLibraryPath.Units;
     FLibraryPath.Units := nil;
-    FLibraryPath.Ready := False;
   end;
 
 {$IFDEF FPC}
-  // FPC port: closures (anonymous functions) are not supported by FPC 3.2.2,
-  // so the library scan runs synchronously. The worker itself is sequential.
-  try
-    CreateLibraryPathUnits(OldLibraryPath);
-  finally
-    FLibraryPathLoading := False;
+  if FFPCLibraryPaths = nil then
+  begin
+    FFPCLibraryPaths := TStringList.Create;
+    FFPCLibraryPaths.Duplicates := dupIgnore;
   end;
+  FFPCLibraryPaths.Clear;
+  GetLibraryPath(FFPCLibraryPaths, '');
+  TRFULoadThread.Create(Self, lkLibrary, OldLibraryPath, nil, nil).Start;
 {$ELSE}
   LocalThread := CreateBackgroundThread(
     procedure
@@ -552,24 +650,18 @@ begin
   OldFiles := nil;
   if FProjectUnits <> nil then
   begin
+    FProjectUnits.Ready := False;
     OldFiles := FProjectUnits.Units;
     FProjectUnits.Units := nil;
-    FProjectUnits.Ready := False;
   end;
 
   Files := GetAllFilesFromProjectGroup;
   DprojPaths := GetProjectSearchPathsFromDproj;
 
 {$IFDEF FPC}
-  // FPC port: closures are not supported, so the project scan runs
-  // synchronously (the worker itself is sequential).
-  try
-    AddFilesFromProjectSearchPaths(Files, DprojPaths);
-    CreateProjectPathUnits(Files, OldFiles);
-  finally
-    DprojPaths.Free;
-    FProjectPathLoading := False;
-  end;
+  // Files and search paths were read from the IDE above (main thread);
+  // the scan itself runs in background. The thread frees DprojPaths.
+  TRFULoadThread.Create(Self, lkProject, OldFiles, Files, DprojPaths).Start;
 {$ELSE}
   LocalThread := CreateBackgroundThread(
     procedure
@@ -592,14 +684,20 @@ end;
 
 procedure TEnvironmentController.OnFinishedLibraryPathScan(FindUnits: TUnits);
 begin
+  if FDestroying or (FLibraryPath = nil) then
+  begin
+    FindUnits.Free;
+    Exit;
+  end;
   FLibraryPath.Units := FindUnits;
   FLibraryPath.Ready := True;
 end;
 
 procedure TEnvironmentController.OnFinishedProjectPathScan(FindUnits: TUnits);
 begin
-  if FProjectUnits = nil then
+  if FDestroying or (FProjectUnits = nil) then
   begin
+    FindUnits.Free;
     Exit;
   end;
 
@@ -630,11 +728,11 @@ function TEnvironmentController.PasExists(PasName: string): Boolean;
 begin
   Result := False;
   if Assigned(FProjectUnits) and (FProjectUnits.Ready) then
-    if FProjectUnits.Units.FileExists(PasName) then
+    if FProjectUnits.UnitFileExists(PasName) then
       Exit(True);
 
   if Assigned(FLibraryPath) and (FLibraryPath.Ready) then
-    if FLibraryPath.Units.FileExists(PasName) then
+    if FLibraryPath.UnitFileExists(PasName) then
       Exit(True);
 end;
 
@@ -650,79 +748,25 @@ begin
       Exit(True);
 end;
 
-procedure TEnvironmentController.ProcessDCUFiles;
-var
-  LocalThread: TThread;
-begin
-{$IFDEF FPC}
-  // There are no DCU files in Lazarus (only .ppu). Nothing to process.
-  FProcessingDCU := False;
-{$ELSE}
-  LocalThread := CreateBackgroundThread(
-    procedure
-    begin
-      CallProcessDcuFiles;
-    end
-    );
-  LocalThread.FreeOnTerminate := True;
-  LocalThread.Start;
-{$ENDIF}
-end;
-
 function TEnvironmentController.AreDependenciasReady: Boolean;
 begin
   Result := IsProjectsUnitReady and IsLibraryPathsUnitReady;
 end;
 
 {$IFNDEF FPC}
-procedure TEnvironmentController.CallProcessDcuFiles;
-var
-  Paths: TStringList;
-  Files: TDictionary<string, TFileInfo>;
-  EnvironmentOptions: IOTAEnvironmentOptions;
-  DcuProcess: TParserWorker;
-  Items: TObject;
-  WaitCount: Integer;
-begin
-  FProcessingDCU := True;
-
-  WaitCount := 0;
-  while (BorlandIDEServices as IOTAServices) = nil do
-  begin
-    Sleep(1000);
-    Inc(WaitCount);
-    if WaitCount >= 30 then
-    begin
-      Logger.Error('TEnvironmentController.CallProcessDcuFiles: IOTAServices not available after 30s');
-      FProcessingDCU := False;
-      Exit;
-    end;
-  end;
-
-  Paths := TStringList.Create;
-  Paths.Delimiter := ';';
-  Paths.StrictDelimiter := True;
-  EnvironmentOptions := (BorlandIDEServices as IOTAServices).GetEnvironmentOptions;
-  Paths.DelimitedText := EnvironmentOptions.Values['LibraryPath'] + ';' + EnvironmentOptions.Values['BrowsingPath'];
-
-  Files := nil;
-  DcuProcess := TParserWorker.Create(Paths, Files, nil);
-  DcuProcess.ParseDcuFile := True;
-  Items := DcuProcess.Start;
-  DcuProcess.Free;
-  Items.Free;
-  FProcessingDCU := False;
-end;
-{$ENDIF}
-
-{$IFNDEF FPC}
 procedure TEnvironmentController.ProjectClosing(const ProjectOrGroup: IOTAModule);
+var
+  OldUnits: TUnits;
 begin
   Logger.Debug('TEnvironmentController.ProjectClosing');
   if FProjectUnits <> nil then
   begin
     FProjectUnits.Ready := False;
+    // SetUnits(nil) takes the lock, so no search is using the old units
+    // after it: they can be freed (they used to leak on every close).
+    OldUnits := FProjectUnits.Units;
     FProjectUnits.Units := nil;
+    OldUnits.Free;
   end;
 end;
 
