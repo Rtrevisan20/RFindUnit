@@ -119,7 +119,8 @@ Severidade: 🔴 crítico (corrompe código, crash, recurso morto) · 🟠 alto 
 | 4 — DCU | B08, B09 | ✅ Recurso **removido** em 2026-12-20: o dcu32int 1.20 falha em DCUs do Delphi 12 (ex.: `Data.DB`), a saída não é Pascal válido para o DelphiAST, e só 189 de 1874 DCUs não têm fonte (quase todos TeeChart). No lugar, `$(BDS)\source` é indexado com subpastas |
 | 5 — Vazamentos/performance | B15, B48, B53 (+ unit grudada no 1º resultado da busca) | ✅ Corrigido em 2026-12-20. Compila em Delphi e Lazarus. **Falta testar na IDE** |
 | 6 — Médios/baixos | B30, B31, B34–B46, B51, B52, B55–B58 (B32/B33 já resolvidos no grupo 1) | ✅ Corrigido em 2026-12-20. Compila em Delphi e Lazarus. **Falta testar na IDE** |
-| 6 — Pendentes de decisão | B49 (CompilerInterceptor vazio), B50 (setting experimental sem efeito), B54 (AutoImport depende do texto em inglês / vazio no Lazarus), B45 parcial (botão Cancelar) | ⏳ Aguardando decisão do usuário |
+| 6 — Auto Import | B49, B54 | ✅ Implementado em 2026-12-20: import automático após build com falha (Delphi: `AfterCompile`; Lazarus: `OnProjectBuildingFinished`), detecção independente do idioma (Delphi: identificador entre aspas no Error Insight; Lazarus: mensagem FPC 5000), só importa identificadores memorizados. **Falta testar na IDE** |
+| 6 — Pendentes de decisão | B50 (setting experimental sem efeito), B45 parcial (botão Cancelar) | ⏳ Aguardando decisão do usuário |
 
 ## 4. Ordem sugerida de correção
 
