@@ -32,21 +32,30 @@ type
     FUsesPosition: TCharPosition;
     FRegionPosition: TCharPosition;
     FFullFileText: TStringList;
+    FMaskedText: TStringList;
+    // Where RemoveAllSection removed the old uses block (-1 = none) and
+    // whether a blank line before it was removed too. Used to put the
+    // rewritten block back exactly in place.
+    FInsertLine: Integer;
+    FBlankBefore: Boolean;
 
-    function RemoveUsesFromList(UsesList: TStrings; ItemToRemove: string): string;
+    procedure ResetUsesPosition;
     procedure DeleteInformationFrom(FromLine, ToLine: integer{; var Writer: IOTAEditWriter});
     procedure WriteInformationAtPostion(Line, Position: Integer; const Information: string{; var Writer: IOTAEditWriter});
     function AddUsesInternal(UseUnit: string{; var Writer: IOTAEditWriter}): Boolean; overload;
     function AddUsesInternal(UseUnit: TStringList{; var Writer: IOTAEditWriter}): Boolean; overload;
-    function FindCommentedUses(const UnitName: string; out LineIndex: Integer): Boolean;
+    function FindCommentedUses(const UnitName: string; out LineIndex: Integer; out NewLine: string): Boolean;
+    function CanRewriteSection: Boolean;
   public
     constructor Create(SourceEditor: IOTASourceEditor);
     destructor Destroy; override;
     function HaveUses: Boolean;
+    function IsUsesBroken: Boolean;
+    function IsRegionValid: Boolean;
     property RegionPosition: TCharPosition read FRegionPosition write FRegionPosition;
     property UsesPosition: TCharPosition read FUsesPosition write FUsesPosition;
     procedure SetUsesPosition(NewUsesPosition: TCharPosition);
-    procedure GetUsesFromText(FullFileText: TStringList);
+    procedure GetUsesFromText(FullFileText, MaskedText: TStringList);
     function UsesExists(UseUnit: string): Boolean;
     procedure RemoveUses(UseUnit: string{; var Writer: IOTAEditWriter});
     procedure RemoveAllSection({; var Writer: IOTAEditWriter});
@@ -60,6 +69,7 @@ type
   private
     FSource: IOTASourceEditor;
     FFileContent: TStringList;
+    FMaskedContent: TStringList;
     FInterfaceRegion: TFileRegion;
     FImplementationRegion: TFileRegion;
 
@@ -91,13 +101,20 @@ type
 implementation
 
 uses
-  RegExpr,
-  HDFindUnit.View.FormMessage
-{$IFNDEF FPC}
-  ,
-  System.RegularExpressions
-{$ENDIF}
-  ;
+  HDFindUnit.View.FormMessage;
+
+const
+  IDENT_CHARS = ['A'..'Z', 'a'..'z', '0'..'9', '_'];
+  QUALIFIED_IDENT_CHARS = ['A'..'Z', 'a'..'z', '0'..'9', '_', '.'];
+  BLANK_CHARS = [' ', #9, #13, #10];
+
+function InvalidPosition: TCharPosition;
+begin
+  Result.StartLine := -1;
+  Result.StartPos := 0;
+  Result.EndLine := -1;
+  Result.EndPos := 0;
+end;
 
 { TSourceFileEditor }
 
@@ -125,11 +142,19 @@ function TSourceFileEditor.AddUsesToImplementation(const UseUnit: string): Boole
 begin
   Prepare;
   Result := AddUsesToRegion(FImplementationRegion, UseUnit);
-  FInterfaceRegion.RemoveUses(UseUnit);
+  // Only take the unit out of the interface when it really lives in the
+  // implementation now - otherwise the unit would simply be lost.
+  // The implementation comes after the interface, so the interface
+  // positions are still valid after the edit above.
+  if Result or FImplementationRegion.UsesExists(UseUnit) then
+    FInterfaceRegion.RemoveUses(UseUnit);
 end;
 
 function TSourceFileEditor.AddUsesToInterface(const UseUnit: string): Boolean;
 begin
+  // Fresh positions before touching the file (the editor may have changed
+  // since the last Prepare, e.g. while the search form was open).
+  Prepare;
   FImplementationRegion.RemoveUses(UseUnit);
   Prepare;
   Result := AddUsesToRegion(FInterfaceRegion, UseUnit);
@@ -145,14 +170,16 @@ begin
   FInterfaceRegion := TFileRegion.Create(SourceEditor);
   FImplementationRegion := TFileRegion.Create(SourceEditor);
   FFileContent := TStringList.Create;
+  FMaskedContent := TStringList.Create;
   FSource := SourceEditor;
 end;
 
 destructor TSourceFileEditor.Destroy;
 begin
-  FInterfaceRegion.Destroy;
-  FImplementationRegion.Destroy;
+  FInterfaceRegion.Free;
+  FImplementationRegion.Free;
   FFileContent.Free;
+  FMaskedContent.Free;
   inherited;
 end;
 
@@ -161,49 +188,61 @@ var
   OutPosition: Integer;
   OutLine: Integer;
 
-  function GetPositionOfString(SearchString: string; iStart, IEnd: Integer; out FoundLine, FoundPosition: Integer): Boolean;
+  // Searches on the MASKED content (comments and strings replaced by spaces),
+  // so keywords inside comments/strings are never matched. Every occurrence
+  // of the line is checked (not only the first one).
+  function GetPositionOfString(const SearchString: string; iStart, IEnd: Integer; out FoundLine, FoundPosition: Integer): Boolean;
   var
+    I: Integer;
     Line: string;
     Position: Integer;
+    Offset: Integer;
     BeforeOk: Boolean;
     AfterOk: Boolean;
   begin
     Result := False;
-    for iStart := iStart to IEnd do
+    if iStart < 0 then
+      iStart := 0;
+    if IEnd > FMaskedContent.Count - 1 then
+      IEnd := FMaskedContent.Count - 1;
+
+    for I := iStart to IEnd do
     begin
-      Line := UpperCase(FFileContent[iStart]);
+      Line := UpperCase(FMaskedContent[I]);
+      Offset := 1;
+      repeat
+        Position := PosEx(SearchString, Line, Offset);
+        if Position = 0 then
+          Break;
 
-      if SearchString = ';' then
-        Position := FindSemicolonExcludingComments(Line)
-      else
-        Position := Pos(SearchString, Line);
+        if SearchString = ';' then
+        begin
+          BeforeOk := True;
+          AfterOk := True;
+        end
+        else
+        begin
+          BeforeOk := (Position = 1) or (not CharInSet(Line[Position - 1], QUALIFIED_IDENT_CHARS));
+          AfterOk := (Position + Length(SearchString) > Length(Line)) or
+                     (not CharInSet(Line[Position + Length(SearchString)], IDENT_CHARS));
+        end;
 
-      if Position  = 0 then
-        Continue;
+        if BeforeOk and AfterOk then
+        begin
+          FoundLine := I;
+          FoundPosition := Position;
+          Exit(True);
+        end;
 
-      if (SearchString <> ';')
-        and (Length(Line) > Length(SearchString))
-        and (Line[Length(Line)] = ' ') then
-        Continue;
-
-      if SearchString <> ';' then
-      begin
-        BeforeOk := (Position = 1) or (not CharInSet(Line[Position - 1], ['A'..'Z', '0'..'9', '_']));
-        AfterOk := (Position + Length(SearchString) > Length(Line)) or
-                   (not CharInSet(Line[Position + Length(SearchString)], ['A'..'Z', '0'..'9', '_']));
-
-        if not (BeforeOk and AfterOk) then
-          Continue;
-      end;
-
-      FoundLine := iStart;
-      FoundPosition := Position;
-      Result := True;
-      Break;
+        Offset := Position + 1;
+      until False;
     end;
   end;
 begin
-  Result.StartLine := -1;
+  Result := InvalidPosition;
+  if (StartLine < 0) or (FMaskedContent.Count = 0) then
+    Exit;
+
   Token := UpperCase(Token);
   if not GetPositionOfString(Token, StartLine, EndLine, OutLine, OutPosition) then
     Exit;
@@ -211,40 +250,66 @@ begin
   Result.StartLine := OutLine;
   Result.StartPos := OutPosition;
 
-  if SearchForEnd then
+  // Without the ending ';' EndLine stays -1: the uses clause is treated as
+  // broken and is never rewritten.
+  if SearchForEnd and GetPositionOfString(';', OutLine, EndLine, OutLine, OutPosition) then
   begin
-    if GetPositionOfString(';', OutLine, EndLine, OutLine, OutPosition) then
-    begin
-      Result.EndLine := OutLine;
-      Result.EndPos := OutPosition;
-    end;
+    Result.EndLine := OutLine;
+    Result.EndPos := OutPosition;
   end;
 end;
 
 procedure TSourceFileEditor.GetInfos;
 var
   InterfaceEnd: Integer;
+  LastLine: Integer;
+  InterfacePos: TCharPosition;
+  HeaderPos: TCharPosition;
 begin
-  FInterfaceRegion.RegionPosition := GetInformationsFor('interface', False, 0, FFileContent.Count -1);
-  FImplementationRegion.RegionPosition := GetInformationsFor('implementation', False, 0, FFileContent.Count -1);
+  LastLine := FFileContent.Count - 1;
 
-  if FImplementationRegion.RegionPosition.StartLine > -1 then
-    InterfaceEnd := FImplementationRegion.RegionPosition.StartLine
+  InterfacePos := GetInformationsFor('interface', False, 0, LastLine);
+
+  // program / library (.dpr/.lpr): there is no interface section, the
+  // header ("program X;") plays its role. Packages (.dpk) have no uses.
+  HeaderPos := GetInformationsFor('program', True, 0, LastLine);
+  if HeaderPos.StartLine = -1 then
+    HeaderPos := GetInformationsFor('library', True, 0, LastLine);
+
+  if (HeaderPos.StartLine > -1) and (HeaderPos.EndLine > -1)
+    and ((InterfacePos.StartLine = -1) or (HeaderPos.StartLine < InterfacePos.StartLine)) then
+  begin
+    HeaderPos.StartLine := HeaderPos.EndLine;
+    FInterfaceRegion.RegionPosition := HeaderPos;
+    FImplementationRegion.RegionPosition := InvalidPosition;
+    InterfaceEnd := LastLine;
+  end
   else
-    InterfaceEnd := FFileContent.Count -1;
+  begin
+    FInterfaceRegion.RegionPosition := InterfacePos;
+    FImplementationRegion.RegionPosition := GetInformationsFor('implementation', False, 0, LastLine);
+
+    if FImplementationRegion.RegionPosition.StartLine > -1 then
+      InterfaceEnd := FImplementationRegion.RegionPosition.StartLine
+    else
+      InterfaceEnd := LastLine;
+  end;
 
   FInterfaceRegion.UsesPosition := GetInformationsFor('uses', True, FInterfaceRegion.RegionPosition.StartLine, InterfaceEnd);
 
   if FImplementationRegion.RegionPosition.StartLine > -1 then
-    FImplementationRegion.UsesPosition := GetInformationsFor('uses', True, FImplementationRegion.RegionPosition.StartLine, FFileContent.Count -1);
+    FImplementationRegion.UsesPosition := GetInformationsFor('uses', True, FImplementationRegion.RegionPosition.StartLine, LastLine)
+  else
+    FImplementationRegion.UsesPosition := InvalidPosition;
 
-  FImplementationRegion.GetUsesFromText(FFileContent);
-  FInterfaceRegion.GetUsesFromText(FFileContent);
+  FImplementationRegion.GetUsesFromText(FFileContent, FMaskedContent);
+  FInterfaceRegion.GetUsesFromText(FFileContent, FMaskedContent);
 end;
 
 function TSourceFileEditor.IsLineOnImplementationSection(Line: Integer): Boolean;
 begin
-  Result := Line > FImplementationRegion.RegionPosition.StartLine;
+  Result := (FImplementationRegion.RegionPosition.StartLine > -1)
+    and (Line > FImplementationRegion.RegionPosition.StartLine);
 end;
 
 procedure TSourceFileEditor.OrganizeUsesImplementation;
@@ -269,10 +334,19 @@ begin
 end;
 
 function TSourceFileEditor.Prepare: Boolean;
+var
+  I: Integer;
+  State: Integer;
 begin
   try
     Result := True;
     FFileContent.Text := EditorAsString(FSource);
+
+    FMaskedContent.Clear;
+    State := 0;
+    for I := 0 to FFileContent.Count - 1 do
+      FMaskedContent.Add(MaskPascalLine(FFileContent[I], State));
+
     ParseInformations;
   except
     Result := False;
@@ -301,9 +375,8 @@ var
   I: Integer;
 {$ENDIF}
 begin
+  // Deletes the lines [FromLine..ToLine] (0-based, inclusive).
 {$IFDEF FPC}
-  // FPC port: remove lines [FromLine..ToLine] (0-based) directly from the
-  // editor lines. This is equivalent to the Delphi EditView delete below.
   if FromLine < 0 then
     FromLine := 0;
   if ToLine >= FSource.Lines.Count then
@@ -322,8 +395,7 @@ begin
   StartPos := FSource.EditViews[0].CharPosToPos(StartPosition);
   EndPos := FSource.EditViews[0].CharPosToPos(EndPosition);
 
-//  if Writer = nil then
-    Writer := FSource.CreateUndoableWriter;
+  Writer := FSource.CreateUndoableWriter;
 
   Writer.CopyTo(StartPos);
   Writer.DeleteTo(EndPos);
@@ -334,85 +406,59 @@ function TFileRegion.AddUses(UseUnit: string{; var Writer: IOTAEditWriter}): Boo
 var
   NewUses: TStringList;
   CommentLineIdx: Integer;
-  LineText, Uncommented: string;
-  Indent: string;
-  I: Integer;
+  Uncommented: string;
   Writer: IOTAEditWriter;
   StartCharPos, EndCharPos: TOTACharPos;
   AbsStart, AbsEnd: Integer;
 begin
   Result := False;
+  UseUnit := Trim(UseUnit);
   if UsesExists(UseUnit) then
     Exit;
 
-  if FindCommentedUses(UseUnit, CommentLineIdx) then
+  if (not IsRegionValid) or IsUsesBroken then
+    Exit;
+
+  if FindCommentedUses(UseUnit, CommentLineIdx, Uncommented) then
   begin
-    LineText := FFullFileText[CommentLineIdx];
-
-    Indent := '';
-    for I := 1 to Length(LineText) do
-    begin
-      if LineText[I] = ' ' then
-        Indent := Indent + ' '
-      else
-        Break;
-    end;
-
-    if (Indent = '') and (CommentLineIdx + 1 <= FUsesPosition.EndLine) then
-    begin
-      LineText := FFullFileText[CommentLineIdx + 1];
-      for I := 1 to Length(LineText) do
-      begin
-        if LineText[I] = ' ' then
-          Indent := Indent + ' '
-        else
-          Break;
-      end;
-    end;
-
-    Uncommented := UncommentLine(FFullFileText[CommentLineIdx]);
-    if Uncommented <> '' then
-    begin
-      if (not AnsiEndsStr(',', Uncommented)) and (not AnsiEndsStr(';', Uncommented)) then
-        Uncommented := Uncommented + ',';
+    if (CommentLineIdx <> FUsesPosition.EndLine)
+      and (not AnsiEndsStr(',', Uncommented)) and (not AnsiEndsStr(';', Uncommented)) then
+      Uncommented := Uncommented + ',';
 
 {$IFDEF FPC}
-      // FPC port: replace the commented line with the uncommented text.
-      if (CommentLineIdx >= 0) and (CommentLineIdx < FSource.Lines.Count) then
-        FSource.Lines[CommentLineIdx] := Indent + Uncommented;
+    if (CommentLineIdx >= 0) and (CommentLineIdx < FSource.Lines.Count) then
+      FSource.Lines[CommentLineIdx] := Uncommented;
 {$ELSE}
-      StartCharPos.Line := CommentLineIdx + 1;
-      StartCharPos.CharIndex := 0;
-      EndCharPos.Line := CommentLineIdx + 2;
-      EndCharPos.CharIndex := 0;
+    StartCharPos.Line := CommentLineIdx + 1;
+    StartCharPos.CharIndex := 0;
+    EndCharPos.Line := CommentLineIdx + 2;
+    EndCharPos.CharIndex := 0;
 
-      AbsStart := FSource.EditViews[0].CharPosToPos(StartCharPos);
-      AbsEnd := FSource.EditViews[0].CharPosToPos(EndCharPos);
+    AbsStart := FSource.EditViews[0].CharPosToPos(StartCharPos);
+    AbsEnd := FSource.EditViews[0].CharPosToPos(EndCharPos);
 
-      Writer := FSource.CreateUndoableWriter;
-      Writer.CopyTo(AbsStart);
-      Writer.DeleteTo(AbsEnd);
-      Writer.Insert(PAnsiChar(AnsiToUtf8(Indent + Uncommented + #13#10)));
+    Writer := FSource.CreateUndoableWriter;
+    Writer.CopyTo(AbsStart);
+    Writer.DeleteTo(AbsEnd);
+    Writer.Insert(PAnsiChar(AnsiToUtf8(Uncommented + #13#10)));
 {$ENDIF}
-    end;
-
     Exit(True);
   end;
 
-  if GlobalSettings.OrganizeUsesAfterAddingNewUses and GlobalSettings.SortUsesAfterAdding and (not AreThereUnparsableCharsInSection) then
+  if GlobalSettings.OrganizeUsesAfterAddingNewUses and GlobalSettings.SortUsesAfterAdding and CanRewriteSection then
   begin
     NewUses := GetUsesList;
     try
       RemoveAllSection;
       FFullFileText.Text := EditorAsString(FSource);
       NewUses.Add(UseUnit);
-      AddUsesInternal(NewUses);
+      Result := AddUsesInternal(NewUses);
     finally
       NewUses.Free;
     end;
   end
   else
-    AddUsesInternal(UseUnit{Writer});
+    Result := AddUsesInternal(UseUnit{Writer});
 end;
 
 function TFileRegion.AddUsesInternal(UseUnit: string{; var Writer: IOTAEditWriter}): Boolean;
@@ -421,18 +467,15 @@ var
   PosChar: Integer;
   NewUsesPosition: TCharPosition;
   UnitContent: string;
-  Regex: TRegExpr;
 begin
-  Result := True;
+  Result := False;
 
-  Regex := TRegExpr.Create;
-  try
-    Regex.Expression := '\b' + 'USES' + '[^<.>]';
-    if (Regex.Exec(UpperCase(UseUnit))) or (UseUnit = '') then
-      Exit;
-  finally
-    Regex.Free;
-  end;
+  UseUnit := Trim(UseUnit);
+  if (UseUnit = '') or SameText(UseUnit, 'uses') or (not IsQualifiedIdentifier(UseUnit)) then
+    Exit;
+
+  if (not IsRegionValid) or IsUsesBroken then
+    Exit;
 
   Line := UsesPosition.EndLine;
   PosChar := UsesPosition.EndPos -1;
@@ -463,6 +506,7 @@ begin
   end;
 
   WriteInformationAtPostion(Line, PosChar, UseUnit{, Writer});
+  Result := True;
 end;
 
 function CompareNamespaces(List: TStringList; Index1, Index2: Integer): Integer;
@@ -479,11 +523,36 @@ begin
   ItemTwoHasDot := Pos('.', ItemTwo) > 0;
 
   if (ItemOneHasDot = ItemTwoHasDot) then
-    Result := CompareStr(ItemOne, ItemTwo)
+    Result := CompareText(ItemOne, ItemTwo)
   else if ItemOneHasDot then
     Result := 1
   else
     Result := -1;
+end;
+
+const
+  // RTL units without namespace (Delphi short names and FPC units).
+  RTL_UNITS: array[0..27] of string = (
+    'CLASSES', 'SYSUTILS', 'STRUTILS', 'TYPES', 'VARIANTS', 'MATH',
+    'DATEUTILS', 'IOUTILS', 'REGISTRY', 'INIFILES', 'REGEX', 'TYPINFO',
+    'RTTI', 'SYNCOBJS', 'THREADS', 'DIAGNOSTICS', 'WINDOWS', 'MESSAGES',
+    'ACTIVEX', 'SHELLAPI', 'CONTNRS', 'BASE64', 'DOM', 'XMLREAD',
+    'FPJSON', 'JSONPARSER', 'FILEUTIL', 'LAZFILEUTILS');
+  // LCL units: same level as the VCL.
+  LCL_UNITS: array[0..19] of string = (
+    'FORMS', 'CONTROLS', 'GRAPHICS', 'DIALOGS', 'STDCTRLS', 'EXTCTRLS',
+    'COMCTRLS', 'BUTTONS', 'MENUS', 'LCLTYPE', 'LCLINTF', 'LCLPROC',
+    'INTERFACES', 'GRIDS', 'SPIN', 'MASKEDIT', 'CHECKLST', 'ACTNLIST',
+    'IMGLIST', 'CLIPBRD');
+
+function IsInList(const Value: string; const List: array of string): Boolean;
+var
+  I: Integer;
+begin
+  for I := Low(List) to High(List) do
+    if List[I] = Value then
+      Exit(True);
+  Result := False;
 end;
 
 function GetUsesLevel(const AUnit: string): Integer;
@@ -496,25 +565,11 @@ begin
   if (Pos('SYSTEM.', UnitUpper) = 1) or
      (Pos('DATA.', UnitUpper) = 1) or
      (Pos('WINAPI.', UnitUpper) = 1) or
-     (UnitUpper = 'CLASSES') or
-     (UnitUpper = 'SYSUTILS') or
-     (UnitUpper = 'STRUTILS') or
-     (UnitUpper = 'TYPES') or
-     (UnitUpper = 'VARIANTS') or
-     (UnitUpper = 'MATH') or
-     (UnitUpper = 'DATEUTILS') or
-     (UnitUpper = 'IOUTILS') or
-     (UnitUpper = 'REGISTRY') or
-     (UnitUpper = 'INIFILES') or
-     (UnitUpper = 'REGEX') or
-     (UnitUpper = 'TYPINFO') or
-     (UnitUpper = 'RTTI') or
-     (UnitUpper = 'SYNCObjs') or
-     (UnitUpper = 'THREADS') or
-     (UnitUpper = 'DIAGNOSTICS') then
+     (Pos('GENERICS.', UnitUpper) = 1) or
+     IsInList(UnitUpper, RTL_UNITS) then
     Result := 0
-  // Level 1: VCL (Vcl.*)
-  else if Pos('VCL.', UnitUpper) = 1 then
+  // Level 1: VCL (Vcl.*) and LCL
+  else if (Pos('VCL.', UnitUpper) = 1) or IsInList(UnitUpper, LCL_UNITS) then
     Result := 1
   // Level 2: FMX (FMX.*)
   else if Pos('FMX.', UnitUpper) = 1 then
@@ -536,7 +591,7 @@ begin
   Level2 := GetUsesLevel(List[Index2]);
 
   if Level1 = Level2 then
-    Result := CompareStr(List[Index1], List[Index2])
+    Result := CompareText(List[Index1], List[Index2])
   else
     Result := Level1 - Level2;
 end;
@@ -557,7 +612,10 @@ var
   HasNamespace: Boolean;
 begin
   MustAddBlankLine := False;
-  Result := True;
+  Result := False;
+
+  if not IsRegionValid then
+    Exit;
 
   if GlobalSettings.SortUsesAfterAdding then
   begin
@@ -627,16 +685,34 @@ begin
       end;
     end;
   end;
+
+  if NewUses = '' then
+    Exit;
+
   NewUses := NewUses + ';';
 
   Line := UsesPosition.EndLine;
   PosChar := UsesPosition.EndPos -1;
   if not HaveUses then
   begin
-    Line := RegionPosition.StartLine + 1;
     PosChar := 0;
-
-    NewUses := #13#10 + 'uses' + #13#10 + NewUses + #13#10;
+    if FInsertLine >= 0 then
+    begin
+      // Rewriting a block removed by RemoveAllSection: put it back in the
+      // very same place, keeping the blank line before it only if the
+      // original had one.
+      Line := FInsertLine;
+      if FBlankBefore then
+        NewUses := #13#10 + 'uses' + #13#10 + NewUses + #13#10
+      else
+        NewUses := 'uses' + #13#10 + NewUses + #13#10;
+      FInsertLine := -1;
+    end
+    else
+    begin
+      Line := RegionPosition.StartLine + 1;
+      NewUses := #13#10 + 'uses' + #13#10 + NewUses + #13#10;
+    end;
 
     NewUsesPosition.StartLine := Line;
     NewUsesPosition.StartPos := PosChar;
@@ -648,26 +724,61 @@ begin
   else
     NewUses := #13#10 + 'uses' + #13#10 + NewUses + #13#10;
   WriteInformationAtPostion(Line, PosChar, NewUses{, Writer});
+  Result := True;
 end;
 
 function TFileRegion.AreThereUnparsableCharsInSection: Boolean;
 var
   I: Integer;
-  UsesText: TStringList;
+  UsesText: string;
 begin
   Result := False;
   if not HaveUses then
     Exit;
 
-  UsesText := TStringList.Create;
-  try
-    for I := FUsesPosition.StartLine to FUsesPosition.EndLine do
-      UsesText.Add(Trim(FFullFileText[I]));
+  // Comments, compiler directives and "in 'path'" clauses cannot be kept by
+  // the rewrite, so a section with any of them is never rewritten.
+  UsesText := '';
+  for I := FUsesPosition.StartLine to FUsesPosition.EndLine do
+    UsesText := UsesText + FFullFileText[I] + #13#10;
 
-    Result := (UsesText.Text.IndexOf('/') > 0) or (UsesText.Text.IndexOf('{') > 0);
-  finally
-    UsesText.Free;
-  end;
+  Result := (Pos('/', UsesText) > 0)
+    or (Pos('{', UsesText) > 0)
+    or (Pos('(*', UsesText) > 0)
+    or (Pos('''', UsesText) > 0);
+end;
+
+function TFileRegion.CanRewriteSection: Boolean;
+var
+  LineText: string;
+begin
+  Result := False;
+  if (not HaveUses) or (not IsRegionValid) or (FFullFileText = nil) then
+    Exit;
+
+  if FUsesPosition.EndLine >= FFullFileText.Count then
+    Exit;
+
+  // "interface uses X;" on one line: deleting the block would delete the
+  // section keyword too.
+  if FUsesPosition.StartLine <= FRegionPosition.StartLine then
+    Exit;
+
+  // The "uses" keyword must start its line...
+  LineText := UpperCase(Trim(FFullFileText[FUsesPosition.StartLine]));
+  if Copy(LineText, 1, 4) <> 'USES' then
+    Exit;
+  if (Length(LineText) > 4) and CharInSet(LineText[5], IDENT_CHARS) then
+    Exit;
+
+  // ...and nothing may follow the final ';' on its line.
+  if Trim(Copy(FFullFileText[FUsesPosition.EndLine], FUsesPosition.EndPos + 1, MaxInt)) <> '' then
+    Exit;
+
+  if AreThereUnparsableCharsInSection then
+    Exit;
+
+  Result := True;
 end;
 
 constructor TFileRegion.Create(SourceEditor: IOTASourceEditor);
@@ -681,6 +792,9 @@ begin
   FUses.Sorted := True;
 
   FSource := SourceEditor;
+  FRegionPosition := InvalidPosition;
+  FUsesPosition := InvalidPosition;
+  FInsertLine := -1;
 end;
 
 destructor TFileRegion.Destroy;
@@ -690,37 +804,48 @@ begin
   inherited;
 end;
 
-procedure TFileRegion.GetUsesFromText(FullFileText: TStringList);
+procedure TFileRegion.GetUsesFromText(FullFileText, MaskedText: TStringList);
 var
   I: Integer;
-  LocalUses: TStringList;
-  Line: string;
+  Body: string;
   Item: string;
+  SemicolonPos: Integer;
+  SpacePos: Integer;
 begin
   FFullFileText := FullFileText;
+  FMaskedText := MaskedText;
+  FInsertLine := -1;
+  FBlankBefore := False;
+  FUses.Clear;
+  FUsesNormalized.Clear;
+
   if not HaveUses then
     Exit;
 
-  LocalUses := TStringList.Create;
-  try
-    for I := FUsesPosition.StartLine to FUsesPosition.EndLine do
-      LocalUses.Add(Trim(RemoveDelphiComments(FullFileText[I])));
+  // Works on the masked text: comments (also multi-line and in the middle of
+  // a line) and "in 'path'" strings never leak into the list.
+  Body := Copy(MaskedText[FUsesPosition.StartLine], FUsesPosition.StartPos + 4, MaxInt);
+  for I := FUsesPosition.StartLine + 1 to FUsesPosition.EndLine do
+    Body := Body + ' ' + MaskedText[I];
 
-    LocalUses.Text := StringReplace(LocalUses.Text,' ',',', [rfReplaceAll]);
-    LocalUses.Text := StringReplace(LocalUses.Text,';',',', [rfReplaceAll]);
+  SemicolonPos := Pos(';', Body);
+  if SemicolonPos > 0 then
+    Body := Copy(Body, 1, SemicolonPos - 1);
 
-    for I := 0 to LocalUses.Count -1 do
-    begin
-      Line := LocalUses[i];
-      while Line <> '' do
-      begin
-        Item := Fetch(Line, ',');
-        FUsesNormalized.Add(UpperCase(Item));
-        FUses.Add(Item);
-      end;
-    end;
-  finally
-    LocalUses.Free;
+  Body := StringReplace(Body, #9, ' ', [rfReplaceAll]);
+  while Body <> '' do
+  begin
+    Item := Trim(Fetch(Body, ','));
+    // "X in 'path\x.pas'" -> X
+    SpacePos := Pos(' ', Item);
+    if SpacePos > 0 then
+      Item := Copy(Item, 1, SpacePos - 1);
+
+    if not IsQualifiedIdentifier(Item) then
+      Continue;
+
+    FUsesNormalized.Add(UpperCase(Item));
+    FUses.Add(Item);
   end;
 end;
 
@@ -732,49 +857,65 @@ end;
 
 function TFileRegion.HaveUses: Boolean;
 begin
-  Result := UsesPosition.StartLine > 0;
+  Result := (FUsesPosition.StartLine >= 0) and (FUsesPosition.EndLine >= FUsesPosition.StartLine);
+end;
+
+function TFileRegion.IsUsesBroken: Boolean;
+begin
+  // "uses" found but no ending ';'
+  Result := (FUsesPosition.StartLine >= 0) and (FUsesPosition.EndLine < FUsesPosition.StartLine);
+end;
+
+function TFileRegion.IsRegionValid: Boolean;
+begin
+  Result := FRegionPosition.StartLine >= 0;
 end;
 
 procedure TFileRegion.OrganizeUses(var Writer: IOTAEditWriter);
 var
   NewUses: TStringList;
-  LineText: string;
 begin
-  if not HaveUses then
+  if not GlobalSettings.SortUsesAfterAdding then
     Exit;
 
-  if (FUsesPosition.StartLine >= 1) and (FUsesPosition.StartLine <= FFullFileText.Count) then
-  begin
-    LineText := UpperCase(Trim(FFullFileText[FUsesPosition.StartLine]));
-    if Copy(LineText, 1, 4) <> 'USES' then
-      Exit;
-    if (Length(LineText) > 4) and CharInSet(LineText[5], ['A'..'Z', '0'..'9']) then
-      Exit;
-  end;
+  if not CanRewriteSection then
+    Exit;
 
-  if GlobalSettings.SortUsesAfterAdding and (not AreThereUnparsableCharsInSection) then
-  begin
-    NewUses := GetUsesList;
-    try
-      RemoveAllSection;
-      FFullFileText.Text := EditorAsString(FSource);
-      AddUsesInternal(NewUses);
-    finally
-      NewUses.Free;
-    end;
+  NewUses := GetUsesList;
+  try
+    if NewUses.Count = 0 then
+      Exit;
+
+    RemoveAllSection;
+    FFullFileText.Text := EditorAsString(FSource);
+    AddUsesInternal(NewUses);
+  finally
+    NewUses.Free;
   end;
 end;
 
 procedure TFileRegion.RemoveAllSection({; var Writer: IOTAEditWriter});
+var
+  FromLine: Integer;
 begin
   if not HaveUses then
     Exit;
 
-  DeleteInformationFrom(FUsesPosition.StartLine - 1, FUsesPosition.EndLine{, Writer});
-  FUsesPosition.StartLine := 0;
-  FUsesPosition.StartPos := 0;
-  FUsesPosition.EndLine := 0;
-  FUsesPosition.EndPos := 0;
+  // Removes the uses block and, only when it is blank, the line just above
+  // it. The line above may be the section keyword itself ("interface" or
+  // "implementation" followed directly by "uses") or a comment, which must
+  // be kept.
+  FromLine := FUsesPosition.StartLine;
+  FBlankBefore := (FromLine - 1 > FRegionPosition.StartLine)
+    and (FromLine - 1 < FFullFileText.Count)
+    and (Trim(FFullFileText[FromLine - 1]) = '');
+  if FBlankBefore then
+    Dec(FromLine);
+
+  DeleteInformationFrom(FromLine, FUsesPosition.EndLine{, Writer});
+  FInsertLine := FromLine;
+
+  ResetUsesPosition;
   FUsesNormalized.Clear;
   FUses.Clear;
 end;
@@ -782,55 +923,143 @@ end;
 procedure TFileRegion.RemoveUses(UseUnit: string{; var Writer: IOTAEditWriter});
 var
   I: Integer;
-  LocalUses: TStringList;
-  SavedStartLine: Integer;
+  State: Integer;
+  Text: string;
+  UText: string;
+  UUnit: string;
+  P, K: Integer;
+  TokStart, TokEnd: Integer;
+  PrevPos, NextPos: Integer;
+  PrevIsComma, PrevIsUses: Boolean;
+  Found: Boolean;
+  DelStart, DelEnd: Integer;
+  NewText: string;
+  NewLines: TStringList;
+  LineIdx: Integer;
 begin
-
-  if not UsesExists(UseUnit) then
+  UseUnit := Trim(UseUnit);
+  if (not UsesExists(UseUnit)) or (not HaveUses) then
     Exit;
 
-  SavedStartLine := FUsesPosition.StartLine;
+  FFullFileText.Text := EditorAsString(FSource);
+  if FUsesPosition.EndLine >= FFullFileText.Count then
+    Exit;
 
-//  Writer := nil;
-  FFullFileText.Text := EditorAsString(ActiveSourceEditor);
-  LocalUses := TStringList.Create;
-  try
-    for I := SavedStartLine to FUsesPosition.EndLine do
-      LocalUses.Add(FFullFileText[I]);
-
-    LocalUses.Text := RemoveUsesFromList(LocalUses, UseUnit);
-    DeleteInformationFrom(SavedStartLine, FUsesPosition.EndLine{, Writer});
-    if UpperCase(Trim(LocalUses.Text)) <> 'USES'  then
-      WriteInformationAtPostion(SavedStartLine, 0, LocalUses.Text{, Writer});
-
-    FUsesPosition.StartLine := 0;
-    FUsesPosition.StartPos := 0;
-    FUsesPosition.EndLine := 0;
-    FUsesPosition.EndPos := 0;
-    FUsesNormalized.Clear;
-    FUses.Clear;
-  finally
-    LocalUses.Free;
+  // Original text and masked text (comments/strings -> spaces) of the
+  // block, joined with the same line breaks, so positions match.
+  Text := '';
+  UText := '';
+  State := 0;
+  for I := FUsesPosition.StartLine to FUsesPosition.EndLine do
+  begin
+    if I > FUsesPosition.StartLine then
+    begin
+      Text := Text + #13#10;
+      UText := UText + #13#10;
+    end;
+    Text := Text + FFullFileText[I];
+    UText := UText + MaskPascalLine(FFullFileText[I], State);
   end;
+  UText := UpperCase(UText);
+  UUnit := UpperCase(UseUnit);
+
+  // Find the unit as a list item: whole word, preceded by "," or "uses" and
+  // followed by "," or ";" (an "in 'path'" clause may be in between).
+  Found := False;
+  PrevPos := 0;
+  NextPos := 0;
+  PrevIsUses := False;
+  TokStart := 0;
+  P := 1;
+  while not Found do
+  begin
+    P := PosEx(UUnit, UText, P);
+    if P = 0 then
+      Exit;
+
+    TokStart := P;
+    TokEnd := P + Length(UUnit) - 1;
+    Inc(P);
+
+    if (TokStart > 1) and CharInSet(UText[TokStart - 1], QUALIFIED_IDENT_CHARS) then
+      Continue;
+    if (TokEnd < Length(UText)) and CharInSet(UText[TokEnd + 1], QUALIFIED_IDENT_CHARS) then
+      Continue;
+
+    K := TokStart - 1;
+    while (K >= 1) and CharInSet(UText[K], BLANK_CHARS) do
+      Dec(K);
+    PrevPos := K;
+    PrevIsComma := (K >= 1) and (UText[K] = ',');
+    PrevIsUses := (K >= 4) and (Copy(UText, K - 3, 4) = 'USES')
+      and ((K - 4 < 1) or (not CharInSet(UText[K - 4], IDENT_CHARS)));
+
+    K := TokEnd + 1;
+    while (K <= Length(UText)) and CharInSet(UText[K], BLANK_CHARS) do
+      Inc(K);
+    if (Copy(UText, K, 2) = 'IN') and ((K + 2 > Length(UText)) or (not CharInSet(UText[K + 2], IDENT_CHARS))) then
+    begin
+      Inc(K, 2);
+      while (K <= Length(UText)) and CharInSet(UText[K], BLANK_CHARS) do
+        Inc(K);
+    end;
+    NextPos := K;
+
+    Found := (PrevIsComma or PrevIsUses)
+      and (NextPos <= Length(UText)) and CharInSet(UText[NextPos], [',', ';']);
+  end;
+
+  if (UText[NextPos] = ';') and PrevIsUses then
+  begin
+    // It was the only unit: remove the whole clause.
+    RemoveAllSection;
+    FInsertLine := -1;
+    Exit;
+  end;
+
+  if UText[NextPos] = ',' then
+  begin
+    // "A, X, B" -> "A, B"
+    DelStart := TokStart;
+    DelEnd := NextPos;
+    while (DelEnd < Length(Text)) and CharInSet(Text[DelEnd + 1], [' ', #9]) do
+      Inc(DelEnd);
+  end
+  else
+  begin
+    // last item: "A, X;" -> "A;"
+    DelStart := PrevPos;
+    DelEnd := NextPos - 1;
+  end;
+
+  NewText := Copy(Text, 1, DelStart - 1) + Copy(Text, DelEnd + 1, MaxInt);
+
+  NewLines := TStringList.Create;
+  try
+    NewLines.Text := NewText;
+
+    // The line that held the unit may now be empty: drop it.
+    LineIdx := 0;
+    for I := 1 to DelStart - 1 do
+      if NewText[I] = #10 then
+        Inc(LineIdx);
+    if (LineIdx < NewLines.Count) and (Trim(NewLines[LineIdx]) = '') then
+      NewLines.Delete(LineIdx);
+
+    DeleteInformationFrom(FUsesPosition.StartLine, FUsesPosition.EndLine{, Writer});
+    WriteInformationAtPostion(FUsesPosition.StartLine, 0, NewLines.Text{, Writer});
+  finally
+    NewLines.Free;
+  end;
+
+  ResetUsesPosition;
+  FUsesNormalized.Clear;
+  FUses.Clear;
 end;
 
-function TFileRegion.RemoveUsesFromList(UsesList: TStrings; ItemToRemove: string): string;
-const
-  Mask = '[^a-zA-Z0-9]%s[^a-zA-Z0-9]';
-var
-  Regex: TRegExpr;
-  MaskFilter: string;
+procedure TFileRegion.ResetUsesPosition;
 begin
-  MaskFilter := Format(Mask, [ItemToRemove]);
-  Regex := TRegExpr.Create;
-  Regex.Expression := MaskFilter;
-
-  Result :=  Trim(Regex.Replace(UsesList.Text, '', True));
-  if (Result <> '') and (Result[Length(Result)] = ',') then
-  begin
-    Delete(Result, Length(Result), 1);
-    Result := Result + ';';
-  end;
+  FUsesPosition := InvalidPosition;
 end;
 
 procedure TFileRegion.SetUsesPosition(NewUsesPosition: TCharPosition);
@@ -840,7 +1069,7 @@ end;
 
 function TFileRegion.UsesExists(UseUnit: string): Boolean;
 begin
-  Result := FUsesNormalized.IndexOf(UpperCase(UseUnit)) > -1;
+  Result := FUsesNormalized.IndexOf(UpperCase(Trim(UseUnit))) > -1;
 end;
 
 procedure TFileRegion.WriteInformationAtPostion(Line, Position: Integer; const Information: string{; var Writer: IOTAEditWriter});
@@ -873,33 +1102,33 @@ begin
 
   SetPosition := FSource.EditViews[0].CharPosToPos(InfoPosition);
 
-//  if Writer = nil then
-    Writer := FSource.CreateUndoableWriter;
+  Writer := FSource.CreateUndoableWriter;
 
   Writer.CopyTo(SetPosition);
   Writer.Insert(PAnsiChar(AnsiToUtf8(Information)));
 {$ENDIF}
 end;
 
-function TFileRegion.FindCommentedUses(const UnitName: string; out LineIndex: Integer): Boolean;
+function TFileRegion.FindCommentedUses(const UnitName: string; out LineIndex: Integer; out NewLine: string): Boolean;
 var
   I: Integer;
-  LineText, CleanLine: string;
-  UpperUnit: string;
+  MaxCol: Integer;
 begin
   Result := False;
+  LineIndex := -1;
+  NewLine := '';
   if not HaveUses then
     Exit;
 
-  UpperUnit := UpperCase(UnitName);
-
   for I := FUsesPosition.StartLine to FUsesPosition.EndLine do
   begin
-    LineText := FFullFileText[I];
-    CleanLine := RemoveDelphiComments(LineText);
+    // comments after the final ';' are not part of the uses list
+    if I = FUsesPosition.EndLine then
+      MaxCol := FUsesPosition.EndPos
+    else
+      MaxCol := 0;
 
-    if (Pos(UpperUnit, UpperCase(LineText)) > 0) and
-       (Pos(UpperUnit, UpperCase(CleanLine)) = 0) then
+    if UncommentUnitInLine(FFullFileText[I], UnitName, MaxCol, NewLine) then
     begin
       LineIndex := I;
       Exit(True);

@@ -36,7 +36,13 @@ function GetAllFilesFromPath(const Path, Filter: string): TDictionary<string, TF
 function GetAllFilesFromPathRecursive(const Path, Filter: string): TDictionary<string, TFileInfo>;
 function GetAllPasFilesFromPath(const Path: string): TDictionary<string, TFileInfo>;
 function GetAllPasFilesFromPathRecursive(const Path: string): TDictionary<string, TFileInfo>;
-function GetAllDcuFilesFromPath(const Path: string): TDictionary<string, TFileInfo>;
+const
+  // A library path starting with this mark is scanned without subfolders
+  // (the FPC/Lazarus scan is recursive by default).
+  NON_RECURSIVE_PATH_MARK = '|';
+  // ...and one starting with this mark is scanned with all subfolders
+  // (the Delphi scan is top folder only by default).
+  RECURSIVE_PATH_MARK = '*';
 
 function Fetch(
     var AInput: string;
@@ -59,11 +65,22 @@ function FindSemicolonExcludingComments(const Line: string): Integer;
 
 function UncommentLine(const Line: string): string;
 
+// Replaces comments ({ }, (* *), //) and string literals of a line with spaces,
+// keeping the same length (positions are preserved). State carries an open
+// multi-line comment to the next line: 0 = code, 1 = { }, 2 = (* *).
+function MaskPascalLine(const Line: string; var State: Integer): string;
+
+// Uncomments, inside Line, the comment segment that lists UnitName (whole-word
+// match). Only comments whose content is a plain unit list are accepted, so a
+// remark such as "// needs SysUtils here" is never turned into code. Comments
+// starting at or after MaxCol (1-based, 0 = no limit) are ignored.
+function UncommentUnitInLine(const Line, UnitName: string; MaxCol: Integer; out NewLine: string): Boolean;
+
+function IsQualifiedIdentifier(const Value: string): Boolean;
+
 var
   FindUnitDir: string;
   FindUnitDirLogger: string;
-  FindUnitDcuDir: string;
-  DirRealeaseWin32: string;
 
 implementation
 
@@ -167,21 +184,25 @@ var
   Entry: TProcessEntry32;
 begin
   Result := False;
+  SnapshotHandle := CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  if SnapshotHandle = INVALID_HANDLE_VALUE then
+    Exit;
   try
-    SnapshotHandle := CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    Entry.dwSize := SizeOf(Entry);
-    Continuar := Process32First(SnapshotHandle, Entry);
-    while Integer(Continuar) <> 0 do begin
-      if ((UpperCase(ExtractFileName(Entry.szExeFile)) = UpperCase(AExeFileName))
-          or (UpperCase(Entry.szExeFile) = UpperCase(AExeFileName))) then
-      begin
-        Result := True;
+    try
+      Entry.dwSize := SizeOf(Entry);
+      Continuar := Process32First(SnapshotHandle, Entry);
+      while Continuar do begin
+        if ((UpperCase(ExtractFileName(Entry.szExeFile)) = UpperCase(AExeFileName))
+            or (UpperCase(Entry.szExeFile) = UpperCase(AExeFileName))) then
+          Exit(True);
+        Continuar := Process32Next(SnapshotHandle, Entry);
       end;
-      Continuar := Process32Next(SnapshotHandle, Entry);
+    except
+      Result := False;
     end;
+  finally
+    // Always closed (it leaked when an exception was raised).
     CloseHandle(SnapshotHandle);
-  except
-    Result := False;
   end;
 end;
 {$ENDIF}
@@ -349,11 +370,6 @@ begin
   end;
 end;
 
-function GetAllDcuFilesFromPath(const Path: string): TDictionary<string, TFileInfo>;
-begin
-  Result := GetAllFilesFromPath(Path, '*.dcu');
-end;
-
 function GetAllPasFilesFromPath(const Path: string): TDictionary<string, TFileInfo>;
 {$IFDEF FPC}
 var
@@ -437,74 +453,270 @@ begin
   {$IFDEF FPC}FindUnitDir := SysUtils.GetEnvironmentVariable('APPDATA') + '\DelphiFindUnit\';{$ELSE}
   FindUnitDir := GetEnvironmentVariable('APPDATA') + '\DelphiFindUnit\';{$ENDIF}
   FindUnitDirLogger := FindUnitDir + 'Logger\';
-  FindUnitDcuDir := FindUnitDir + IntToStr(GetHashCodeFromStr(PChar(ParamStr(0)))) + '\';
-  FindUnitDcuDir := FindUnitDcuDir + 'DecompiledDcus\';
 
   ForceDirectories(FindUnitDir);
-  ForceDirectories(FindUnitDcuDir);
   ForceDirectories(FindUnitDirLogger);
-
-  DirRealeaseWin32 := ExtractFilePath(ParamStr(0));
-  DirRealeaseWin32 := StringReplace(DirRealeaseWin32, '\bin', '\lib\win32\release', [rfReplaceAll, rfIgnoreCase]);
 end;
 
 { TPathConverter }
 
 class function TPathConverter.ConvertPathsToFullPath(Paths: string): string;
 var
+  StartPos: Integer;
+  EndPos: Integer;
   CurVariable: string;
-  CurPaths: string;
   FullPath: string;
 begin
-  while Pos(VAR_INIT, Paths) > 0 do begin
-    CurPaths := Paths;
-    Fetch(CurPaths, VAR_INIT);
-    CurVariable := Fetch(CurPaths, VAR_END, False);
+  // Scans left to right, so an unknown variable or a "$(" without ")" can
+  // never loop forever. Variables that are not environment variables (e.g.
+  // $(Platform), $(Config)) are kept as they are instead of becoming empty:
+  // the resulting path just does not exist and is skipped.
+  Result := '';
+  while Paths <> '' do
+  begin
+    StartPos := Pos(VAR_INIT, Paths);
+    if StartPos = 0 then
+      Break;
+    EndPos := Pos(VAR_END, Copy(Paths, StartPos + Length(VAR_INIT), MaxInt));
+    if EndPos = 0 then
+      Break;
+    EndPos := EndPos + StartPos + Length(VAR_INIT) - 1;
 
+    CurVariable := Copy(Paths, StartPos + Length(VAR_INIT), EndPos - StartPos - Length(VAR_INIT));
     Logger.Debug('TPathConverter.ConvertPathsToFullPath: %s', [CurVariable]);
-
     {$IFDEF FPC}FullPath := SysUtils.GetEnvironmentVariable(CurVariable);{$ELSE}
     FullPath := GetEnvironmentVariable(CurVariable);{$ENDIF}
+    if FullPath = '' then
+      FullPath := Copy(Paths, StartPos, EndPos - StartPos + Length(VAR_END));
 
-    Paths := StringReplace(Paths, VAR_INIT + CurVariable + VAR_END, FullPath, [rfReplaceAll]);
+    Result := Result + Copy(Paths, 1, StartPos - 1) + FullPath;
+    Paths := Copy(Paths, EndPos + Length(VAR_END), MaxInt);
   end;
-
-  Result := Paths;
+  Result := Result + Paths;
 end;
 
 function RemoveDelphiComments(const Line: string): string;
 var
   I: Integer;
+  InBrace, InParen: Boolean;
+begin
+  // Removes every comment segment of the line, keeping the code before AND
+  // after it ("SysUtils, {Classes,} Math," -> "SysUtils,  Math,"). An
+  // unclosed comment removes the rest of the line.
+  Result := '';
+  InBrace := False;
+  InParen := False;
+  I := 1;
+  while I <= Length(Line) do
+  begin
+    if InBrace then
+    begin
+      if Line[I] = '}' then
+        InBrace := False;
+    end
+    else if InParen then
+    begin
+      if (Line[I] = '*') and (I < Length(Line)) and (Line[I + 1] = ')') then
+      begin
+        InParen := False;
+        Inc(I);
+      end;
+    end
+    else if Line[I] = '{' then
+      InBrace := True
+    else if (Line[I] = '(') and (I < Length(Line)) and (Line[I + 1] = '*') then
+    begin
+      InParen := True;
+      Inc(I);
+    end
+    else if (Line[I] = '/') and (I < Length(Line)) and (Line[I + 1] = '/') then
+      Exit
+    else
+      Result := Result + Line[I];
+    Inc(I);
+  end;
+end;
+
+function MaskPascalLine(const Line: string; var State: Integer): string;
+var
+  I: Integer;
 begin
   Result := Line;
   I := 1;
-  while I <= Length(Result) do
+  while I <= Length(Line) do
   begin
-    if Result[I] = '/' then
-    begin
-      if (I < Length(Result)) and (Result[I + 1] = '/') then
-      begin
-        Result := Copy(Result, 1, I - 1);
-        Exit;
-      end;
-      Inc(I);
-    end
-    else if Result[I] = '{' then
-    begin
-      Result := Copy(Result, 1, I - 1);
-      Exit;
-    end
-    else if Result[I] = '(' then
-    begin
-      if (I < Length(Result)) and (Result[I + 1] = '*') then
-      begin
-        Result := Copy(Result, 1, I - 1);
-        Exit;
-      end;
-      Inc(I);
-    end
+    case State of
+      1:
+        begin
+          if Line[I] = '}' then
+            State := 0;
+          Result[I] := ' ';
+        end;
+      2:
+        begin
+          Result[I] := ' ';
+          if (Line[I] = '*') and (I < Length(Line)) and (Line[I + 1] = ')') then
+          begin
+            Inc(I);
+            Result[I] := ' ';
+            State := 0;
+          end;
+        end;
     else
+      if Line[I] = '{' then
+      begin
+        State := 1;
+        Result[I] := ' ';
+      end
+      else if (Line[I] = '(') and (I < Length(Line)) and (Line[I + 1] = '*') then
+      begin
+        State := 2;
+        Result[I] := ' ';
+        Inc(I);
+        Result[I] := ' ';
+      end
+      else if (Line[I] = '/') and (I < Length(Line)) and (Line[I + 1] = '/') then
+      begin
+        while I <= Length(Line) do
+        begin
+          Result[I] := ' ';
+          Inc(I);
+        end;
+        Exit;
+      end
+      else if Line[I] = '''' then
+      begin
+        // String literal (never spans lines). '' is an escaped quote.
+        Result[I] := ' ';
+        Inc(I);
+        while I <= Length(Line) do
+        begin
+          Result[I] := ' ';
+          if Line[I] = '''' then
+          begin
+            if (I < Length(Line)) and (Line[I + 1] = '''') then
+            begin
+              Inc(I);
+              Result[I] := ' ';
+            end
+            else
+              Break;
+          end;
+          Inc(I);
+        end;
+      end;
+    end;
+    Inc(I);
+  end;
+end;
+
+function IsQualifiedIdentifier(const Value: string): Boolean;
+var
+  I: Integer;
+begin
+  Result := Value <> '';
+  if not Result then
+    Exit;
+  if CharInSet(Value[1], ['0'..'9', '.']) or (Value[Length(Value)] = '.') then
+    Exit(False);
+  for I := 1 to Length(Value) do
+    if not CharInSet(Value[I], ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) then
+      Exit(False);
+end;
+
+function UncommentUnitInLine(const Line, UnitName: string; MaxCol: Integer; out NewLine: string): Boolean;
+var
+  I, StartPos, ContentStart, ContentEnd, EndPos: Integer;
+  Content, Token, Rest: string;
+  Found, AllIdentifiers: Boolean;
+begin
+  Result := False;
+  NewLine := Line;
+  I := 1;
+  while I <= Length(Line) do
+  begin
+    StartPos := 0;
+    ContentStart := 0;
+    ContentEnd := 0;
+    EndPos := 0;
+
+    if Line[I] = '''' then
+    begin
+      // skip string literal
       Inc(I);
+      while (I <= Length(Line)) and (Line[I] <> '''') do
+        Inc(I);
+      Inc(I);
+      Continue;
+    end
+    else if Line[I] = '{' then
+    begin
+      StartPos := I;
+      ContentStart := I + 1;
+      EndPos := PosEx('}', Line, I + 1);
+      if EndPos = 0 then
+        Exit;
+      ContentEnd := EndPos - 1;
+    end
+    else if (Line[I] = '(') and (I < Length(Line)) and (Line[I + 1] = '*') then
+    begin
+      StartPos := I;
+      ContentStart := I + 2;
+      EndPos := PosEx('*)', Line, I + 2);
+      if EndPos = 0 then
+        Exit;
+      ContentEnd := EndPos - 1;
+      Inc(EndPos);
+    end
+    else if (Line[I] = '/') and (I < Length(Line)) and (Line[I + 1] = '/') then
+    begin
+      StartPos := I;
+      ContentStart := I + 2;
+      ContentEnd := Length(Line);
+      EndPos := Length(Line);
+    end;
+
+    if StartPos = 0 then
+    begin
+      Inc(I);
+      Continue;
+    end;
+
+    if (MaxCol > 0) and (StartPos >= MaxCol) then
+      Exit;
+
+    Content := Copy(Line, ContentStart, ContentEnd - ContentStart + 1);
+    // Compiler directives are never commented units
+    if (Content <> '') and (Content[1] = '$') then
+    begin
+      I := EndPos + 1;
+      Continue;
+    end;
+
+    Found := False;
+    AllIdentifiers := True;
+    Rest := StringReplace(Content, ';', ',', [rfReplaceAll]);
+    while Rest <> '' do
+    begin
+      Token := Trim(Fetch(Rest, ','));
+      if Token = '' then
+        Continue;
+      if not IsQualifiedIdentifier(Token) then
+      begin
+        AllIdentifiers := False;
+        Break;
+      end;
+      if SameText(Token, UnitName) then
+        Found := True;
+    end;
+
+    if Found and AllIdentifiers then
+    begin
+      NewLine := TrimRight(Copy(Line, 1, StartPos - 1) + Content + Copy(Line, EndPos + 1, MaxInt));
+      Exit(True);
+    end;
+
+    I := EndPos + 1;
   end;
 end;
 
