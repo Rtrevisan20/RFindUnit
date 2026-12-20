@@ -22,8 +22,8 @@ type
 
     function FoundAllEntries(Entries: TStringList; const Text: string): Boolean;
 
-    function GetMatcherOnItemListType(Item: TPasFile; SearchString: TStringList; List: TStringList; const Sufix: string; var ItensFound: integer): string;
-    function GetMatchesOnItem(Item: TPasFile; SearchString: TStringList; var ItensFound: integer): string;
+    procedure GetMatcherOnItemListType(Item: TPasFile; SearchString: TStringList; List: TStringList; const Sufix: string; var ItensFound: integer; Output: TStrings);
+    procedure GetMatchesOnItem(Item: TPasFile; SearchString: TStringList; var ItensFound: integer; Output: TStrings);
   public
     constructor Create(Candidates: TUnits);
     destructor Destroy; override;
@@ -139,11 +139,14 @@ begin
       begin
         if FoundAllEntries(SearchList, UpperCase(Item.OriginUnitName) + '.') then
         begin
-          Result.Text := Result.Text + Item.OriginUnitName + '.* - Unit';
+          // Added straight to the list: rebuilding Result.Text for every
+          // candidate was quadratic, and the missing line break glued this
+          // line to the first match of the unit.
+          Result.Add(Item.OriginUnitName + '.* - Unit');
           Inc(ItensFound);
         end;
 
-        Result.Text := Result.Text + GetMatchesOnItem(Item, SearchList, ItensFound);
+        GetMatchesOnItem(Item, SearchList, ItensFound, Result);
         if ItensFound >= MAX_RETURN_ITEMS then
           Exit;
       end;
@@ -155,47 +158,34 @@ begin
   end;
 end;
 
-function TSearchString.GetMatcherOnItemListType(Item: TPasFile; SearchString: TStringList; List: TStringList; const Sufix: string; var ItensFound: integer): string;
+procedure TSearchString.GetMatcherOnItemListType(Item: TPasFile; SearchString: TStringList; List: TStringList; const Sufix: string; var ItensFound: integer; Output: TStrings);
 var
-  LocalSearchUpperCase: TStringList;
   iString: Integer;
-  ItemToFind: string;
-  MatchList: TStringList;
+  UnitPrefix: string;
 begin
-  MatchList := TStringList.Create;
-  LocalSearchUpperCase := TStringList.Create;
-  try
-    LocalSearchUpperCase.Text := UpperCase(List.Text);
+  if List = nil then
+    Exit;
 
-    for iString := 0 to LocalSearchUpperCase.Count - 1 do
+  UnitPrefix := UpperCase(Item.OriginUnitName) + '.';
+  for iString := 0 to List.Count - 1 do
+  begin
+    if FoundAllEntries(SearchString, UnitPrefix + UpperCase(List[iString])) then
     begin
-      ItemToFind :=  UpperCase(Item.OriginUnitName) + '.' + LocalSearchUpperCase[iString];
-
-      if FoundAllEntries(SearchString, ItemToFind) then
-      begin
-        MatchList.Add(Item.OriginUnitName + '.' + List[iString] + Sufix);
-        Inc(ItensFound);
-        if ItensFound > MAX_RETURN_ITEMS then
-          Exit;
-      end;
+      Output.Add(Item.OriginUnitName + '.' + List[iString] + Sufix);
+      Inc(ItensFound);
+      if ItensFound > MAX_RETURN_ITEMS then
+        Exit;
     end;
-  finally
-    Result := MatchList.Text;
-    MatchList.Free;
-    LocalSearchUpperCase.Free;
   end;
 end;
 
-function TSearchString.GetMatchesOnItem(Item: TPasFile; SearchString: TStringList; var ItensFound: integer): string;
+procedure TSearchString.GetMatchesOnItem(Item: TPasFile; SearchString: TStringList; var ItensFound: integer; Output: TStrings);
 var
   ListType: TListType;
-  List: TStringList;
 begin
-  Result := '';
   for ListType := Low(TListType) to High(TListType) do
   begin
-    List := Item.GetListFromType(ListType);
-    Result := Result + GetMatcherOnItemListType(Item, SearchString, List, strListTypeDescription[ListType], ItensFound);
+    GetMatcherOnItemListType(Item, SearchString, Item.GetListFromType(ListType), strListTypeDescription[ListType], ItensFound, Output);
     if ItensFound >= MAX_RETURN_ITEMS then
       Exit;
   end;
