@@ -89,16 +89,13 @@ implementation
 
 uses
 {$IFDEF FPC}
-  SyncObjs,
   Windows,
-  HDFindUnit.Model.Header;
 {$ELSE}
-  System.IOUtils,
   System.Diagnostics,
-  System.SyncObjs,
   Winapi.Windows,
-  HDFindUnit.Model.Header;
 {$ENDIF}
+  HDFindUnit.Model.Header,
+  HDFindUnit.Model.UnusedUsesRules;
 
 {$IFDEF FPC}
 type
@@ -127,129 +124,6 @@ begin
 end;
 {$ENDIF}
 
-var
-  GNotIndexedCache: TDictionary<string, TUnusedErrorType>;
-  GIdesourcePasNames: TDictionary<string, Boolean>;
-  GIdesourceScanDone: Boolean;
-  GNotIndexedCacheLock: {$IFDEF FPC}SyncObjs.{$ENDIF}TCriticalSection;
-
-type
-  TCodeScanState = (csCode, csBraceComment, csParenComment);
-
-const
-  CommonNonTypeWords: array[0..81] of string = (
-    'CREATE', 'DESTROY', 'FREE', 'GET', 'SET', 'ADD', 'REMOVE', 'CLEAR',
-    'ASSIGN', 'COPY', 'MOVE', 'SETLENGTH',
-    'OPEN', 'CLOSE', 'SHOW', 'SHOWMODAL', 'HIDE', 'EXECUTE', 'UPDATE',
-    'INSERT', 'DELETE', 'READ', 'WRITE', 'SEEK', 'LOAD', 'SAVE', 'REFRESH',
-    'START', 'STOP', 'PAUSE', 'RESUME', 'INIT', 'REGISTER', 'DRAW', 'PAINT',
-    'CLICK', 'SETFOCUS', 'BRINGTOFRONT', 'SENDTOBACK', 'INVALIDATE', 'REPAINT',
-    'CLASSNAME', 'TOSTRING', 'EQUALS', 'GETHASHCODE', 'GETTYPE', 'INHERITED',
-    'CAPTION', 'TEXT', 'WIDTH', 'HEIGHT', 'TOP', 'LEFT', 'COLOR', 'FONT',
-    'PARENT', 'OWNER', 'NAME', 'ENABLED', 'VISIBLE', 'READONLY', 'CHECKED',
-    'ITEMS', 'COUNT', 'POSITION', 'SIZE', 'VALUE', 'TAG', 'HINT', 'ALIGN',
-    'ALIGNMENT', 'ANCHORS', 'AUTOSIZE', 'TITLE', 'DATA', 'KEY', 'INDEX',
-    'NEXT', 'PREVIOUS', 'FIRST', 'LAST', 'FIND'
-  );
-
-  // Namespaces of units managed by the IDE form designer. Forms (.dfm/.fmx)
-  // stream their controls and live bindings at runtime; the units that
-  // provide the streamed property types (e.g. Data.DB T*Field), the
-  // presentation layer, the LiveBindings engine and the FireDAC runtime are
-  // injected and re-added by the IDE whenever the form is saved. They are
-  // rarely referenced by type in the .pas, so they must be protected for
-  // form units. All entries are uppercase to match the FUses keys.
-  // (Vcl.* and Winapi.* are not here: the VCL/RTL sources are indexed, so
-  // their real use is checked like any other unit.)
-  FormInfraPrefixes: array[0..10] of string = (
-    'FMX.',
-    'FIREDAC.',
-    'DATA.BIND.',
-    'SYSTEM.BINDINGS.',
-    'SYSTEM.RTTI',
-    'SYSTEM.SKIA',
-    'SYSTEM.UITYPES',
-    'SYSTEM.ACTIONS',
-    'SYSTEM.IMAGELIST',
-    'DATA.DB',
-    'DATA.WIN.'
-  );
-
-function IsCommonNonTypeWord(const Word: string): Boolean;
-var
-  I: Integer;
-  UpperWord: string;
-begin
-  Result := False;
-  UpperWord := UpperCase(Word);
-  for I := Low(CommonNonTypeWords) to High(CommonNonTypeWords) do
-    if CommonNonTypeWords[I] = UpperWord then
-      Exit(True);
-end;
-
-function IsFormInfraUnit(const UpperUnitName: string): Boolean;
-var
-  I: Integer;
-begin
-  Result := False;
-  for I := Low(FormInfraPrefixes) to High(FormInfraPrefixes) do
-    if AnsiStartsStr(FormInfraPrefixes[I], UpperUnitName) then
-      Exit(True);
-end;
-
-function CleanPascalCodeLine(const Line: string; var State: TCodeScanState): string;
-var
-  I: Integer;
-begin
-  Result := '';
-  I := 1;
-  while I <= Length(Line) do
-  begin
-    case State of
-      csBraceComment:
-        if Line[I] = '}' then
-          State := csCode;
-
-      csParenComment:
-        if (Line[I] = '*') and (I < Length(Line)) and (Line[I + 1] = ')') then
-        begin
-          State := csCode;
-          Inc(I);
-        end;
-
-      csCode:
-        begin
-          if Line[I] = '''' then
-          begin
-            repeat
-              Inc(I);
-              if I > Length(Line) then
-                Break;
-              if Line[I] = '''' then
-              begin
-                if (I < Length(Line)) and (Line[I + 1] = '''') then
-                  Inc(I)
-                else
-                  Break;
-              end;
-            until False;
-          end
-          else if Line[I] = '{' then
-            State := csBraceComment
-          else if (Line[I] = '(') and (I < Length(Line)) and (Line[I + 1] = '*') then
-          begin
-            State := csParenComment;
-            Inc(I);
-          end
-          else if (Line[I] = '/') and (I < Length(Line)) and (Line[I + 1] = '/') then
-            Exit
-          else
-            Result := Result + Line[I];
-        end;
-    end;
-    Inc(I);
-  end;
-end;
 
 { TUnsedUsesProcessor }
 
@@ -733,78 +607,13 @@ begin
 end;
 
 function TUnsedUsesProcessor.GetNotIndexedUnusedType(UnitName: string): TUnusedErrorType;
-var
-  UpperName: string;
-  BDSDir: string;
-  DcuDir: string;
-  SourceFile: string;
 begin
-  UpperName := UpperCase(UnitName);
-
-  GNotIndexedCacheLock.Acquire;
-  try
-    if GNotIndexedCache.TryGetValue(UpperName, Result) then
-      Exit;
-  finally
-    GNotIndexedCacheLock.Release;
-  end;
-
-  Result := uetDcp;
-  BDSDir := SysUtils.GetEnvironmentVariable('BDS');
-  if BDSDir = '' then
-  begin
-    // No Delphi IDE (Lazarus): there is no .dcp, the unit is just not
-    // indexed.
-    Result := uetNoPasFile;
-    GNotIndexedCacheLock.Acquire;
-    try
-      GNotIndexedCache.AddOrSetValue(UpperName, Result);
-    finally
-      GNotIndexedCacheLock.Release;
-    end;
-    Exit;
-  end;
-
-  for DcuDir in [BDSDir + '\lib\win32\release', BDSDir + '\lib\win32\debug'] do
-    if FileExists(DcuDir + '\' + UpperName + '.dcu') then
-    begin
-      Result := uetNoPasFile;
-      Break;
-    end;
-
-  if (Result = uetDcp) and DirectoryExists(BDSDir + '\source') then
-  begin
-    GNotIndexedCacheLock.Acquire;
-    try
-      if not GIdesourceScanDone then
-      begin
-        {
-          Scans the IDE sources dir once (lazy). On Delphi the BDS source tree may
-          contain units that are not in the indexed library. On FPC the BDS env var
-          is empty so this block is never reached.
-        }
-{$IFDEF FPC}
-        GIdesourceScanDone := True;
-{$ELSE}
-        for SourceFile in TDirectory.GetFiles(BDSDir + '\source', '*.pas', TSearchOption.soAllDirectories) do
-          GIdesourcePasNames.AddOrSetValue(ExtractFileName(SourceFile).ToUpper, True);
-        GIdesourceScanDone := True;
-        Logger.Debug('GetNotIndexedUnusedType: IDE source scanned, %d files', [GIdesourcePasNames.Count]);
-{$ENDIF}
-      end;
-      if GIdesourcePasNames.ContainsKey(UpperName + '.PAS') then
-        Result := uetNoPasFile;
-    finally
-      GNotIndexedCacheLock.Release;
-    end;
-  end;
-
-  GNotIndexedCacheLock.Acquire;
-  try
-    GNotIndexedCache.AddOrSetValue(UpperName, Result);
-  finally
-    GNotIndexedCacheLock.Release;
-  end;
+  // Not indexed: grey when the IDE still has its .dcu or source, yellow
+  // when it ships only inside an IDE .dcp.
+  if UnitExistsInIDE(UnitName) then
+    Result := uetNoPasFile
+  else
+    Result := uetDcp;
 end;
 
 function TUnsedUsesProcessor.GetOptionalUsesPrefix: TStringList;
@@ -1056,16 +865,5 @@ procedure TUnsedUsesProcessor.SetIncluder(Includer: IIncludeHandler);
 begin
   FIncluder := Includer;
 end;
-
-initialization
-  GNotIndexedCacheLock := {$IFDEF FPC}SyncObjs.{$ENDIF}TCriticalSection.Create;
-  GNotIndexedCache := TDictionary<string, TUnusedErrorType>.Create;
-  GIdesourcePasNames := TDictionary<string, Boolean>.Create;
-  GIdesourceScanDone := False;
-
-finalization
-  GNotIndexedCache.Free;
-  GIdesourcePasNames.Free;
-  GNotIndexedCacheLock.Free;
 
 end.

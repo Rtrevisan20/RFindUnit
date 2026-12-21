@@ -65,6 +65,16 @@ type
     procedure TextsAndTemplates;
   end;
 
+  TTestUsesRules = class(TRFUTestCase)
+  published
+    procedure CleanLineRemovesCommentsAndStrings;
+    procedure CleanLineKeepsBlockCommentAcrossLines;
+    procedure FormInfraAndNonTypeWords;
+    procedure UsesLevels;
+    procedure FormatSortedByLevelWithBreaks;
+    procedure FormatOnOneLineWrapsAtLimit;
+  end;
+
 implementation
 
 uses
@@ -76,6 +86,8 @@ uses
   HDFindUnit.Model.Settings,
   HDFindUnit.Model.IncluderHandlerInc,
   HDFindUnit.Model.Translation,
+  HDFindUnit.Model.UnusedUsesRules,
+  HDFindUnit.Model.UsesFormatter,
   HDFindUnit.Model.ResultsImportanceCalculator;
 
 function ParseSample: TPasFile;
@@ -415,6 +427,89 @@ begin
   Ok(CreateTranslation(5).GetName = CreateTranslation(0).GetName, 'unknown index falls back to PT-BR');
 end;
 
+{ TTestUsesRules }
+
+procedure TTestUsesRules.CleanLineRemovesCommentsAndStrings;
+var
+  State: TCodeScanState;
+begin
+  State := csCode;
+  Eq('X := ;  ', CleanPascalCodeLine('X := ''TFoo'';  // TBar', State), 'string and // removed');
+  Eq('A   B', CleanPascalCodeLine('A {TX} (*TY*) B', State), 'block comments removed');
+  Ok(State = csCode, 'state back to code');
+end;
+
+procedure TTestUsesRules.CleanLineKeepsBlockCommentAcrossLines;
+var
+  State: TCodeScanState;
+begin
+  State := csCode;
+  Eq('A ', CleanPascalCodeLine('A { start', State), 'opens brace comment');
+  Ok(State = csBraceComment, 'inside comment');
+  Eq('', CleanPascalCodeLine('TInsideComment', State), 'whole line is comment');
+  Eq(' B', CleanPascalCodeLine('end } B', State), 'comment closed');
+end;
+
+procedure TTestUsesRules.FormInfraAndNonTypeWords;
+begin
+  Ok(IsFormInfraUnit('FMX.STDCTRLS'), 'FMX is form infra');
+  Ok(IsFormInfraUnit('DATA.DB'), 'Data.DB is form infra');
+  Ok(not IsFormInfraUnit('SYSTEM.SYSUTILS'), 'SysUtils is not');
+  Ok(IsCommonNonTypeWord('create'), 'Create is not a type');
+  Ok(not IsCommonNonTypeWord('TStringList'), 'TStringList may be a type');
+end;
+
+procedure TTestUsesRules.UsesLevels;
+begin
+  Eq(0, GetUsesLevel('System.SysUtils'), 'RTL');
+  Eq(0, GetUsesLevel('Classes'), 'RTL short name');
+  Eq(1, GetUsesLevel('Vcl.Forms'), 'VCL');
+  Eq(1, GetUsesLevel('Forms'), 'LCL');
+  Eq(2, GetUsesLevel('FMX.Types'), 'FMX');
+  Eq(3, GetUsesLevel('Horse.Core'), 'third-party');
+  Eq(4, GetUsesLevel('uMain'), 'project');
+end;
+
+procedure TTestUsesRules.FormatSortedByLevelWithBreaks;
+var
+  List: TStringList;
+begin
+  GlobalSettings.SortUsesAfterAdding := True;
+  GlobalSettings.SortUsesByLevel := True;
+  GlobalSettings.GroupNonNamespaceUnits := False;
+  GlobalSettings.BreakLine := True;
+  GlobalSettings.BreakLineForNonDomainUses := True;
+  GlobalSettings.BlankLineBtwNamespaces := False;
+  List := TStringList.Create;
+  try
+    List.CommaText := 'uMain,Vcl.Forms,System.SysUtils';
+    Eq('  System.SysUtils,'#13#10'  Vcl.Forms,'#13#10'  uMain;', FormatUsesItems(List), 'one per line, by level');
+    List.Clear;
+    Eq('', FormatUsesItems(List), 'empty list');
+  finally
+    List.Free;
+  end;
+end;
+
+procedure TTestUsesRules.FormatOnOneLineWrapsAtLimit;
+var
+  List: TStringList;
+begin
+  GlobalSettings.SortUsesAfterAdding := True;
+  GlobalSettings.SortUsesByLevel := False;
+  GlobalSettings.GroupNonNamespaceUnits := False;
+  GlobalSettings.BreakLine := False;
+  GlobalSettings.BreakLineForNonDomainUses := False;
+  GlobalSettings.BreakUsesLineAt := 20;
+  List := TStringList.Create;
+  try
+    List.CommaText := 'Windows,Classes,SysUtils';
+    Eq('  Classes, SysUtils,'#13#10'  Windows;', FormatUsesItems(List), 'alphabetical, wrapped at 20');
+  finally
+    List.Free;
+  end;
+end;
+
 initialization
 {$IFDEF FPC}
   RegisterTest(TTestUtils);
@@ -422,12 +517,14 @@ initialization
   RegisterTest(TTestSearch);
   RegisterTest(TTestIndexCache);
   RegisterTest(TTestTranslation);
+  RegisterTest(TTestUsesRules);
 {$ELSE}
   RegisterTest(TTestUtils.Suite);
   RegisterTest(TTestPasParser.Suite);
   RegisterTest(TTestSearch.Suite);
   RegisterTest(TTestIndexCache.Suite);
   RegisterTest(TTestTranslation.Suite);
+  RegisterTest(TTestUsesRules.Suite);
 {$ENDIF}
 
 end.

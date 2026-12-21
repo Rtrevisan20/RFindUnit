@@ -60,6 +60,8 @@ contains
   HDFindUnit.Model.ResultsImportanceCalculator in '..\..\src\Model\HDFindUnit.Model.ResultsImportanceCalculator.pas',
   HDFindUnit.Model.Settings in '..\..\src\Model\HDFindUnit.Model.Settings.pas',
   HDFindUnit.Model.UnusedUses in '..\..\src\Model\HDFindUnit.Model.UnusedUses.pas',
+  HDFindUnit.Model.UnusedUsesRules in '..\..\src\Model\HDFindUnit.Model.UnusedUsesRules.pas',
+  HDFindUnit.Model.UsesFormatter in '..\..\src\Model\HDFindUnit.Model.UsesFormatter.pas',
   HDFindUnit.Model.DelphiReservedWords in '..\..\src\Model\HDFindUnit.Model.DelphiReservedWords.pas',
   HDFindUnit.Controller.Interf.EnvironmentController in '..\..\src\Controller\HDFindUnit.Controller.Interf.EnvironmentController.pas',
   HDFindUnit.View.PaintUnusedUses in '..\..\src\View\HDFindUnit.View.PaintUnusedUses.pas',

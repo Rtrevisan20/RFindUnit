@@ -19,7 +19,7 @@
         <CompilerPath Value="$(CompPath)"/>
       </Other>
     </CompilerOptions>
-    <Files Count="56">
+    <Files Count="58">
       <Item1>
         <Filename Value="..\..\Thirdy\DelphiAST\DelphiAST.Consts.pas"/>
         <UnitName Value="DelphiAST.Consts"/>
@@ -245,6 +245,14 @@
         <Filename Value="..\..\src\Model\HDFindUnit.Model.UnusedUses.pas"/>
         <UnitName Value="HDFindUnit.Model.UnusedUses"/>
       </Item56>
+      <Item57>
+        <Filename Value="..\..\src\Model\HDFindUnit.Model.UnusedUsesRules.pas"/>
+        <UnitName Value="HDFindUnit.Model.UnusedUsesRules"/>
+      </Item57>
+      <Item58>
+        <Filename Value="..\..\src\Model\HDFindUnit.Model.UsesFormatter.pas"/>
+        <UnitName Value="HDFindUnit.Model.UsesFormatter"/>
+      </Item58>
     </Files>
     <Type Value="DesignTime"/>
     <RequiredPkgs Count="3">

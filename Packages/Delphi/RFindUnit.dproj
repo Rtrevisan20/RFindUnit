@@ -159,6 +159,8 @@
         <DCCReference Include="..\..\src\Model\HDFindUnit.Model.ResultsImportanceCalculator.pas"/>
         <DCCReference Include="..\..\src\Model\HDFindUnit.Model.Settings.pas"/>
         <DCCReference Include="..\..\src\Model\HDFindUnit.Model.UnusedUses.pas"/>
+        <DCCReference Include="..\..\src\Model\HDFindUnit.Model.UnusedUsesRules.pas"/>
+        <DCCReference Include="..\..\src\Model\HDFindUnit.Model.UsesFormatter.pas"/>
         <DCCReference Include="..\..\src\Model\HDFindUnit.Model.DelphiReservedWords.pas"/>
         <DCCReference Include="..\..\src\Controller\HDFindUnit.Controller.Interf.EnvironmentController.pas"/>
         <DCCReference Include="..\..\src\View\HDFindUnit.View.PaintUnusedUses.pas"/>

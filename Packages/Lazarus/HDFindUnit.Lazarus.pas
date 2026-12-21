@@ -29,6 +29,7 @@ uses
   HDFindUnit.Model.FileEditor, HDFindUnit.Model.Worker, 
   HDFindUnit.View.FormSearch, HDFindUnit.View.FormSettings, 
   HDFindUnit.Controller.Lazarus, HDFindUnit.Model.UnusedUses, 
+  HDFindUnit.Model.UnusedUsesRules, HDFindUnit.Model.UsesFormatter, 
   LazarusPackageIntf;
 
 implementation
