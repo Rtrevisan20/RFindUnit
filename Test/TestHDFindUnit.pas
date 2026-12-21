@@ -1,0 +1,339 @@
+unit TestHDFindUnit;
+
+// RFindUnit unit tests. The same source runs on Delphi (DUnit) and on FPC
+// (fpcunit): run-tests-delphi.cmd / run-tests-fpc.cmd.
+
+{$IFDEF FPC}
+{$MODE DELPHI}
+{$ENDIF}
+
+interface
+
+uses
+{$IFDEF FPC}
+  fpcunit,
+  testregistry,
+{$ELSE}
+  TestFramework,
+{$ENDIF}
+  Classes,
+  SysUtils;
+
+type
+  // Asserts with the same names on both frameworks.
+  TRFUTestCase = class(TTestCase)
+  protected
+    procedure Ok(Condition: Boolean; const Msg: string);
+    procedure Eq(const Expected, Actual: string; const Msg: string); overload;
+    procedure Eq(Expected, Actual: Integer; const Msg: string); overload;
+    function DataDir: string;
+    function ListHas(List: TStrings; const Text: string): Boolean;
+  end;
+
+  TTestUtils = class(TRFUTestCase)
+  published
+    procedure UnitFromSearchSelectionClass;
+    procedure UnitFromSearchSelectionFunction;
+    procedure UnitFromSearchSelectionEnumItem;
+    procedure MaskPascalLineHidesCommentsAndStrings;
+    procedure MaskPascalLineKeepsBlockCommentState;
+  end;
+
+  TTestPasParser = class(TRFUTestCase)
+  published
+    procedure ParsesEveryDeclarationKind;
+    procedure ParsesHelperMethods;
+    procedure ResolvesIncludeInTheFileFolder;
+  end;
+
+  TTestSearch = class(TRFUTestCase)
+  published
+    procedure GetMatchFindsFunction;
+    procedure GetMatchWithTwoWords;
+    procedure ImportanceCalculatorPrefersExactName;
+    procedure MaxSearchResultsIsClamped;
+  end;
+
+implementation
+
+uses
+  HDFindUnit.Utils,
+  HDFindUnit.Model.Header,
+  HDFindUnit.Model.PasParser,
+  HDFindUnit.Model.FileCache,
+  HDFindUnit.Model.SearchString,
+  HDFindUnit.Model.Settings,
+  HDFindUnit.Model.IncluderHandlerInc,
+  HDFindUnit.Model.ResultsImportanceCalculator;
+
+function ParseSample: TPasFile;
+var
+  Parser: TPasFileParser;
+  Includer: TIncludeHandlerInc;
+  Dir: string;
+begin
+  Dir := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + 'data' + PathDelim;
+  if not DirectoryExists(Dir) then
+    Dir := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + '..' + PathDelim + 'data' + PathDelim;
+  Includer := TIncludeHandlerInc.Create('');
+  Includer.Process;
+  Parser := TPasFileParser.Create(Dir + 'RFUSample.pas');
+  try
+    Parser.SetIncluder(Includer);
+    Result := Parser.Process;
+  finally
+    Parser.Free;
+  end;
+end;
+
+{ TRFUTestCase }
+
+procedure TRFUTestCase.Ok(Condition: Boolean; const Msg: string);
+begin
+{$IFDEF FPC}
+  AssertTrue(Msg, Condition);
+{$ELSE}
+  Check(Condition, Msg);
+{$ENDIF}
+end;
+
+procedure TRFUTestCase.Eq(const Expected, Actual: string; const Msg: string);
+begin
+{$IFDEF FPC}
+  AssertEquals(Msg, Expected, Actual);
+{$ELSE}
+  CheckEquals(Expected, Actual, Msg);
+{$ENDIF}
+end;
+
+procedure TRFUTestCase.Eq(Expected, Actual: Integer; const Msg: string);
+begin
+{$IFDEF FPC}
+  AssertEquals(Msg, Expected, Actual);
+{$ELSE}
+  CheckEquals(Expected, Actual, Msg);
+{$ENDIF}
+end;
+
+function TRFUTestCase.DataDir: string;
+begin
+  Result := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + 'data' + PathDelim;
+end;
+
+function TRFUTestCase.ListHas(List: TStrings; const Text: string): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if List = nil then
+    Exit;
+  for I := 0 to List.Count - 1 do
+    if Pos(UpperCase(Text), UpperCase(List[I])) > 0 then
+      Exit(True);
+end;
+
+{ TTestUtils }
+
+procedure TTestUtils.UnitFromSearchSelectionClass;
+var
+  UnitName, ClassName: string;
+begin
+  GetUnitFromSearchSelection('System.Classes.TStringList.* - Class', UnitName, ClassName);
+  Eq('System.Classes', UnitName, 'unit');
+  Eq('TStringList', ClassName, 'class');
+end;
+
+procedure TTestUtils.UnitFromSearchSelectionFunction;
+var
+  UnitName, ClassName: string;
+begin
+  GetUnitFromSearchSelection('System.DateUtils.IncMinute - Function', UnitName, ClassName);
+  Eq('System.DateUtils', UnitName, 'unit');
+  Eq('IncMinute', ClassName, 'element');
+end;
+
+procedure TTestUtils.UnitFromSearchSelectionEnumItem;
+var
+  UnitName, ClassName: string;
+begin
+  GetUnitFromSearchSelection('System.UITypes.TColor.clRed - Enum item', UnitName, ClassName);
+  Eq('System.UITypes', UnitName, 'unit');
+  Eq('TColor', ClassName, 'enum type');
+end;
+
+procedure TTestUtils.MaskPascalLineHidesCommentsAndStrings;
+var
+  State: Integer;
+  Masked: string;
+const
+  Line = 'uses A, {B,} C; // D';
+begin
+  State := 0;
+  Masked := MaskPascalLine(Line, State);
+  Eq(Length(Line), Length(Masked), 'same length (positions kept)');
+  Ok(Pos('B', Masked) = 0, 'block comment masked');
+  Ok(Pos('D', Masked) = 0, 'line comment masked');
+  Ok(Pos('C', Masked) > 0, 'code kept');
+  Eq(0, State, 'no open comment');
+
+  State := 0;
+  Masked := MaskPascalLine('X := ''SysUtils'';', State);
+  Ok(Pos('SysUtils', Masked) = 0, 'string masked');
+end;
+
+procedure TTestUtils.MaskPascalLineKeepsBlockCommentState;
+var
+  State: Integer;
+  Masked: string;
+begin
+  State := 0;
+  MaskPascalLine('A, { start', State);
+  Ok(State <> 0, 'comment still open');
+  Masked := MaskPascalLine('Hidden } B;', State);
+  Ok(Pos('Hidden', Masked) = 0, 'continuation masked');
+  Ok(Pos('B', Masked) > 0, 'code after the comment kept');
+  Eq(0, State, 'comment closed');
+end;
+
+{ TTestPasParser }
+
+procedure TTestPasParser.ParsesEveryDeclarationKind;
+var
+  Item: TPasFile;
+begin
+  Item := ParseSample;
+  try
+    Ok(Item <> nil, 'parsed');
+    Eq('RFUSample', Item.OriginUnitName, 'unit name');
+    Ok(ListHas(Item.Classes, 'TRFUWorker'), 'class');
+    Ok(ListHas(Item.Functions, 'RFUSum'), 'function');
+    Ok(ListHas(Item.Procedures, 'RFUReset'), 'procedure');
+    Ok(ListHas(Item.Constants, 'RFU_MAX'), 'const');
+    Ok(ListHas(Item.Constants, 'RFU_MSG'), 'resourcestring (issue #80)');
+    Ok(ListHas(Item.Variables, 'RFUGlobal'), 'var');
+    Ok(ListHas(Item.Enumerators, 'rcGreen'), 'enum item');
+    Ok(ListHas(Item.Interfaces, 'IRFUService'), 'interface');
+    Ok(ListHas(Item.Records, 'TRFUPoint'), 'record');
+    Ok(ListHas(Item.ClassFunctions, 'Build'), 'class function');
+  finally
+    Item.Free;
+  end;
+end;
+
+procedure TTestPasParser.ParsesHelperMethods;
+var
+  Item: TPasFile;
+begin
+  Item := ParseSample;
+  try
+    Ok(ListHas(Item.ClassFunctions, 'JoinAll'), 'class helper instance method (Session 11)');
+  finally
+    Item.Free;
+  end;
+end;
+
+procedure TTestPasParser.ResolvesIncludeInTheFileFolder;
+var
+  Item: TPasFile;
+begin
+  Item := ParseSample;
+  try
+    Ok(ListHas(Item.Functions, 'RFUFromInclude'), 'function declared in {$I rfusample.inc}');
+  finally
+    Item.Free;
+  end;
+end;
+
+{ TTestSearch }
+
+function SearchFor(const Text: string): TStringList;
+var
+  Units: TUnits;
+  Search: TSearchString;
+  Item: TPasFile;
+begin
+  Units := TUnits.Create;
+  try
+    Item := ParseSample;
+    Units.Add(Item.FilePath, Item);
+    Search := TSearchString.Create(Units);
+    try
+      Result := Search.GetMatch(Text);
+    finally
+      Search.Free;
+    end;
+  finally
+    Units.Free;
+  end;
+end;
+
+procedure TTestSearch.GetMatchFindsFunction;
+var
+  Found: TStringList;
+begin
+  Found := SearchFor('RFUSum');
+  try
+    Ok(ListHas(Found, 'RFUSample.RFUSum'), 'RFUSample.RFUSum found: ' + Found.Text);
+  finally
+    Found.Free;
+  end;
+end;
+
+procedure TTestSearch.GetMatchWithTwoWords;
+var
+  Found: TStringList;
+begin
+  Found := SearchFor('worker build');
+  try
+    Ok(ListHas(Found, 'Build'), 'two words narrow to Build: ' + Found.Text);
+    Ok(not ListHas(Found, 'RFUSum'), 'unrelated item filtered out');
+  finally
+    Found.Free;
+  end;
+end;
+
+procedure TTestSearch.ImportanceCalculatorPrefersExactName;
+var
+  Results: TStringList;
+  Calc: TResultImportanceCalculator;
+begin
+  GlobalSettings.UseDefaultSearchMatch := True;
+  Results := TStringList.Create;
+  Calc := TResultImportanceCalculator.Create;
+  try
+    Results.Add('Vcl.Forms.TFormBorderStyle - Enum');
+    Results.Add('Vcl.Forms.TForm.* - Class');
+    Results.Add('Vcl.Forms.TFormStyle - Enum');
+    Calc.Config(Results, 'TForm');
+    Calc.Process;
+    Eq(1, Calc.MostRelevantIdx, 'exact element name wins');
+  finally
+    Calc.Free;
+    Results.Free;
+  end;
+end;
+
+procedure TTestSearch.MaxSearchResultsIsClamped;
+begin
+  GlobalSettings.MaxResults := 0;
+  Eq(MAX_RETURN_ITEMS, MaxSearchResults, 'default');
+  GlobalSettings.MaxResults := 5;
+  Eq(20, MaxSearchResults, 'minimum');
+  GlobalSettings.MaxResults := 99999;
+  Eq(5000, MaxSearchResults, 'maximum');
+  GlobalSettings.MaxResults := 300;
+  Eq(300, MaxSearchResults, 'value in range');
+end;
+
+initialization
+{$IFDEF FPC}
+  RegisterTest(TTestUtils);
+  RegisterTest(TTestPasParser);
+  RegisterTest(TTestSearch);
+{$ELSE}
+  RegisterTest(TTestUtils.Suite);
+  RegisterTest(TTestPasParser.Suite);
+  RegisterTest(TTestSearch.Suite);
+{$ENDIF}
+
+end.

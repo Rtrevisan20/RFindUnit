@@ -39,3 +39,8 @@ Packages/Lazarus/modular/Compiled/
 
 # Instalador: binario gerado (compile Installer\\Installer.dproj)
 Installer/Installer.exe
+
+# Testes: binarios e unidades compiladas
+Test/lib/
+Test/*.exe
+Test/*.rsj
