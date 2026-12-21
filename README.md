@@ -22,7 +22,7 @@ O RFindUnit é um plugin para as IDEs **Delphi** e **Lazarus** que substitui a f
 | Configurações | menu | **Ctrl+Shift+K** | Abre as configurações do plugin |
 | Auto Import | ao compilar | ao compilar | Importa units automaticamente quando o build falha (configurável) |
 
-Todos os comandos também ficam no menu **Tools → RFindUnit**. No Lazarus os atalhos podem ser trocados em *Tools → Options → Editor → Key Mappings* (categoria "RFindUnit"). No Lazarus o Unused Uses usa **N** porque Ctrl+Shift+L já é "Local Variables" da IDE.
+Todos os comandos também ficam no menu **Tools → RFindUnit**. No Delphi os atalhos podem ser trocados em **Configurações → Atalhos** (aplicados ao salvar); no Lazarus, em *Tools → Options → Editor → Key Mappings* (categoria "RFindUnit"). No Lazarus o Unused Uses usa **N** porque Ctrl+Shift+L já é "Local Variables" da IDE.
 
 ### Find Unit (Ctrl+Shift+A)
 

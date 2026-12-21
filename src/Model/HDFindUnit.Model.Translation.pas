@@ -70,6 +70,7 @@ type
 function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetSettingsSave: string; virtual; abstract;
     function GetSettingsCancel: string; virtual; abstract;
+    function GetSettingsShortcutsDelphi: string; virtual; abstract;
     function GetSettingsNoProjectOpen: string; virtual; abstract;
     function GetSettingsIgnoredUses: string; virtual; abstract;
     function GetSettingsUnusedRules: string; virtual; abstract;
@@ -165,6 +166,7 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetSettingsDCPDistributed: string; override;
     function GetSettingsSave: string; override;
     function GetSettingsCancel: string; override;
+    function GetSettingsShortcutsDelphi: string; override;
     function GetSettingsNoProjectOpen: string; override;
     function GetSettingsIgnoredUses: string; override;
     function GetSettingsUnusedRules: string; override;
@@ -260,6 +262,7 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetSettingsDCPDistributed: string; override;
     function GetSettingsSave: string; override;
     function GetSettingsCancel: string; override;
+    function GetSettingsShortcutsDelphi: string; override;
     function GetSettingsNoProjectOpen: string; override;
     function GetSettingsIgnoredUses: string; override;
     function GetSettingsUnusedRules: string; override;
@@ -557,6 +560,11 @@ end;
 function TTranslationPTBR.GetSettingsCancel: string;
 begin
   Result := 'Cancelar';
+end;
+
+function TTranslationPTBR.GetSettingsShortcutsDelphi: string;
+begin
+  Result := 'Atalhos (vale após salvar)';
 end;
 
 function TTranslationPTBR.GetSettingsNoProjectOpen: string;
@@ -969,6 +977,11 @@ end;
 function TTranslationEN.GetSettingsCancel: string;
 begin
   Result := 'Cancel';
+end;
+
+function TTranslationEN.GetSettingsShortcutsDelphi: string;
+begin
+  Result := 'Shortcuts (applied when saved)';
 end;
 
 function TTranslationEN.GetSettingsNoProjectOpen: string;

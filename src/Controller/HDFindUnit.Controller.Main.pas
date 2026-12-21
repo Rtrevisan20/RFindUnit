@@ -37,6 +37,8 @@ type
     procedure CreateMenus;
     procedure AddMenuItem(const Caption, ShortCutText: string; Handler: TNotifyEvent);
     procedure ForceRegisterKeys(Sender: TObject);
+    procedure RegisterKeys;
+    procedure RebindKeyboard;
 
     // The actions themselves: shared by the shortcuts and the menu.
     procedure DoOpenForm(const Context: IOTAKeyContext);
@@ -74,6 +76,7 @@ uses
   HDFindUnit.Model.Settings,
   System.SysUtils,
   System.Threading,
+  System.UITypes,
   Vcl.Dialogs,
   Winapi.Windows;
 
@@ -144,6 +147,37 @@ begin
   AboutBoxServices := nil;
 end;
 
+// The shortcut configured in Settings > Shortcuts, or Default when the text
+// is empty or invalid.
+function SettingShortCut(const Text: string; Default: TShortCut): TShortCut;
+begin
+  Result := 0;
+  if Trim(Text) <> '' then
+    Result := TextToShortCut(Text);
+  if Result = 0 then
+    Result := Default;
+end;
+
+function ShortCutSearch: TShortCut;
+begin
+  Result := SettingShortCut(GlobalSettings.ShortcutSearch, ShortCut(Ord('A'), [ssCtrl, ssShift]));
+end;
+
+function ShortCutOrganize: TShortCut;
+begin
+  Result := SettingShortCut(GlobalSettings.ShortcutOrganize, ShortCut(Ord('U'), [ssCtrl, ssShift]));
+end;
+
+function ShortCutUnused: TShortCut;
+begin
+  Result := SettingShortCut(GlobalSettings.ShortcutUnused, ShortCut(Ord('L'), [ssCtrl, ssShift]));
+end;
+
+function ShortCutImport: TShortCut;
+begin
+  Result := SettingShortCut(GlobalSettings.ShortcutImport, ShortCut(Ord('I'), [ssCtrl, ssShift]));
+end;
+
 { TFormLauncher }
 
 procedure TRFindUnitMain.AddMenuItem(const Caption, ShortCutText: string; Handler: TNotifyEvent);
@@ -200,12 +234,12 @@ begin
   ToolItem.Insert(IndexFirstBreak, FRfMenu);
 
   // Same items and order as the Lazarus "Tools > RFindUnit" submenu.
-  AddMenuItem(Translation.GetMenuSearchUnit, 'Ctrl+Shift+A', MenuOpenForm);
-  AddMenuItem(Translation.GetMenuOrganizeUses, 'Ctrl+Shift+U', MenuOrganizeUses);
-  AddMenuItem(Translation.GetMenuUnusedUses, 'Ctrl+Shift+L', MenuUnusedUses);
+  AddMenuItem(Translation.GetMenuSearchUnit, ShortCutToText(ShortCutSearch), MenuOpenForm);
+  AddMenuItem(Translation.GetMenuOrganizeUses, ShortCutToText(ShortCutOrganize), MenuOrganizeUses);
+  AddMenuItem(Translation.GetMenuUnusedUses, ShortCutToText(ShortCutUnused), MenuUnusedUses);
   AddMenuItem(Translation.GetMenuRemoveUnusedUses, '', MenuRemoveUnusedUses);
   AddMenuItem(Translation.GetSettingsTitle, '', MenuSettings);
-  AddMenuItem(Translation.GetMenuImportMissingUnits, 'Ctrl+Shift+I', MenuImportMissingUnits);
+  AddMenuItem(Translation.GetMenuImportMissingUnits, ShortCutToText(ShortCutImport), MenuImportMissingUnits);
 
   Separator := TMenuItem.Create(FRfMenu);
   Separator.Caption := '-';
@@ -245,29 +279,60 @@ var
 begin
   SettingsForm := TfrmSettings.Create(nil);
   try
-    SettingsForm.ShowModal;
+    if SettingsForm.ShowModal <> mrOk then
+      Exit;
   finally
     SettingsForm.Free;
   end;
+  // Saved: the shortcuts may have changed. Queued, the menu item that
+  // opened the settings belongs to the menu being rebuilt.
+  TThread.ForceQueue(nil, RebindKeyboard);
+end;
+
+procedure TRFindUnitMain.RegisterKeys;
+begin
+  vBindingServices.AddKeyBinding([ShortCutOrganize], OrganizeUses, nil);
+  vBindingServices.AddKeyBinding([ShortCutSearch], OpenForm, nil);
+  vBindingServices.AddKeyBinding([ShortCutImport], AutoImport, nil);
+  vBindingServices.AddKeyBinding([ShortCutUnused], GetUnusedUses, nil);
+  vBindingServices.AddKeyBinding([ShortCut(VK_SPACE, [ssCtrl])], CodeInsightWithImport, nil);
 end;
 
 procedure TRFindUnitMain.ForceRegisterKeys(Sender: TObject);
 begin
-  vBindingServices.AddKeyBinding([ShortCut(Ord('U'), [ssCtrl, ssShift])], OrganizeUses, nil);
-  vBindingServices.AddKeyBinding([ShortCut(Ord('A'), [ssCtrl, ssShift])], OpenForm, nil);
-  vBindingServices.AddKeyBinding([ShortCut(Ord('I'), [ssCtrl, ssShift])], AutoImport, nil);
-  vBindingServices.AddKeyBinding([ShortCut(Ord('L'), [ssCtrl, ssShift])], GetUnusedUses, nil);
-  vBindingServices.AddKeyBinding([ShortCut(VK_SPACE, [ssCtrl])], CodeInsightWithImport, nil);
+  RegisterKeys;
+end;
+
+procedure TRFindUnitMain.RebindKeyboard;
+var
+  OtaKey: IOTAKeyboardBinding;
+begin
+  // The IDE calls BindKeyboard again when the binding is added back: the new
+  // shortcuts replace the old ones, and the menu captions are rebuilt.
+  if vKbIndex < 0 then
+    Exit;
+  try
+    OtaKey := VFindUnit as IOTAKeyboardBinding;
+    with (BorlandIDEServices as IOTAKeyboardServices) do
+    begin
+      RemoveKeyboardBinding(vKbIndex);
+      vKbIndex := AddKeyboardBinding(OtaKey);
+    end;
+  except
+    on E: Exception do
+      Logger.Error('TRFindUnitMain.RebindKeyboard: %s', [E.Message]);
+  end;
 end;
 
 procedure TRFindUnitMain.BindKeyboard(const BindingServices: IOTAKeyBindingServices);
 begin
   vBindingServices := BindingServices;
-  vBindingServices.AddKeyBinding([ShortCut(Ord('U'), [ssCtrl, ssShift])], OrganizeUses, nil);
-  vBindingServices.AddKeyBinding([ShortCut(Ord('A'), [ssCtrl, ssShift])], OpenForm, nil);
-  vBindingServices.AddKeyBinding([ShortCut(Ord('I'), [ssCtrl, ssShift])], AutoImport, nil);
-  vBindingServices.AddKeyBinding([ShortCut(Ord('L'), [ssCtrl, ssShift])], GetUnusedUses, nil);
-  vBindingServices.AddKeyBinding([ShortCut(VK_SPACE, [ssCtrl])], CodeInsightWithImport, nil);
+  RegisterKeys;
+  if FMenusCreated then
+  begin
+    FreeAndNil(FRfMenu);
+    FMenusCreated := False;
+  end;
   CreateMenus;
 end;
 

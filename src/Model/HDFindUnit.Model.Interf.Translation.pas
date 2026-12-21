@@ -60,6 +60,7 @@ type
     function GetSettingsDCPDistributed: string;
     function GetSettingsSave: string;
     function GetSettingsCancel: string;
+    function GetSettingsShortcutsDelphi: string;
     function GetSettingsNoProjectOpen: string;
     function GetSettingsIgnoredUses: string;
     function GetSettingsUnusedRules: string;

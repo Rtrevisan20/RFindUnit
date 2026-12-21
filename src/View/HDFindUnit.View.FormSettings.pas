@@ -118,6 +118,13 @@ type
     procedure ConfigureAutoImportPage;
     procedure ConfigurePages;
     procedure ToggleEnableItems;
+{$IFNDEF FPC}
+  private
+    // Delphi only (Lazarus: Tools > Options > Editor > Key Mappings).
+    FHotKeys: array[0..3] of THotKey;
+    procedure CreateShortcutsPage;
+    procedure SaveShortcuts;
+{$ENDIF}
   end;
 
 implementation
@@ -130,6 +137,7 @@ uses
   LCLIntf;
 {$ELSE}
   Vcl.Dialogs,
+  Vcl.Menus,
   Winapi.Windows;
 {$ENDIF}
 
@@ -170,7 +178,73 @@ begin
     FSettings.MaxResults := BreakAt;
 
   InsertDataSetInAutoImport;
+{$IFNDEF FPC}
+  SaveShortcuts;
+{$ENDIF}
 end;
+
+{$IFNDEF FPC}
+procedure TfrmSettings.CreateShortcutsPage;
+var
+  Page: TTabSheet;
+  Caps: array[0..3] of string;
+  Values: array[0..3] of string;
+  Lbl: TLabel;
+  I: Integer;
+begin
+  Caps[0] := Translation.GetMenuSearchUnit;
+  Caps[1] := Translation.GetMenuOrganizeUses;
+  Caps[2] := Translation.GetMenuUnusedUses;
+  Caps[3] := Translation.GetMenuImportMissingUnits;
+  Values[0] := FSettings.ShortcutSearch;
+  Values[1] := FSettings.ShortcutOrganize;
+  Values[2] := FSettings.ShortcutUnused;
+  Values[3] := FSettings.ShortcutImport;
+
+  Page := TTabSheet.Create(Self);
+  Page.PageControl := pgcMain;
+  Page.Caption := Translation.GetSettingsShortcuts;
+
+  Lbl := TLabel.Create(Self);
+  Lbl.Parent := Page;
+  Lbl.SetBounds(16, 12, 400, 15);
+  Lbl.Caption := Translation.GetSettingsShortcutsDelphi;
+
+  for I := 0 to 3 do
+  begin
+    Lbl := TLabel.Create(Self);
+    Lbl.Parent := Page;
+    Lbl.SetBounds(16, 44 + I * 34, 200, 15);
+    Lbl.Caption := Caps[I];
+
+    FHotKeys[I] := THotKey.Create(Self);
+    FHotKeys[I].Parent := Page;
+    FHotKeys[I].SetBounds(230, 40 + I * 34, 160, 22);
+    FHotKeys[I].Modifiers := [hkCtrl, hkShift];
+    FHotKeys[I].HotKey := TextToShortCut(Values[I]);
+  end;
+end;
+
+procedure TfrmSettings.SaveShortcuts;
+
+  function Text(Index: Integer): string;
+  begin
+    // A key without modifiers would steal normal typing: kept as before.
+    if (FHotKeys[Index].HotKey and (scCtrl or scAlt)) = 0 then
+      Result := ''
+    else
+      Result := ShortCutToText(FHotKeys[Index].HotKey);
+  end;
+
+begin
+  if FHotKeys[0] = nil then
+    Exit;
+  if Text(0) <> '' then FSettings.ShortcutSearch := Text(0);
+  if Text(1) <> '' then FSettings.ShortcutOrganize := Text(1);
+  if Text(2) <> '' then FSettings.ShortcutUnused := Text(2);
+  if Text(3) <> '' then FSettings.ShortcutImport := Text(3);
+end;
+{$ENDIF}
 
 procedure TfrmSettings.btn1Click(Sender: TObject);
 begin
@@ -320,6 +394,9 @@ begin
   btnCancel.Caption := Translation.GetSettingsCancel;
 
   ConfigurePages;
+{$IFNDEF FPC}
+  CreateShortcutsPage;
+{$ENDIF}
 end;
 
 procedure TfrmSettings.FormDestroy(Sender: TObject);

@@ -29,6 +29,10 @@ type
     EnableUnusedUsesHighlight       : Boolean;
     BreakLineForNonDomainUses       : Boolean;
     Language                        : Integer;
+    ShortcutImport : string;
+    ShortcutUnused : string;
+    ShortcutOrganize : string;
+    ShortcutSearch : string;
     UnusedRules                     : string; // "text=Unit" lines
     VerboseLog : Boolean;
     MaxResults : Integer;
@@ -58,6 +62,10 @@ type
     function  GetEnableUnusedUsesHighlight          : Boolean;
     function  GetBreakLineForNonDomainUses          : Boolean;
     function  GetLanguage                           : Integer;
+    function  GetShortcutImport: string;
+    function  GetShortcutUnused: string;
+    function  GetShortcutOrganize: string;
+    function  GetShortcutSearch: string;
     function  GetUnusedRules: string;
     function  GetVerboseLog: Boolean;
     function  GetMaxResults: Integer;
@@ -82,6 +90,10 @@ type
     procedure SetEnableUnusedUsesHighlight          (const Value: Boolean);
     procedure SetBreakLineForNonDomainUses          (const Value: Boolean);
     procedure SetLanguage                           (const Value: Integer);
+    procedure SetShortcutImport(const Value: string);
+    procedure SetShortcutUnused(const Value: string);
+    procedure SetShortcutOrganize(const Value: string);
+    procedure SetShortcutSearch(const Value: string);
     procedure SetUnusedRules(const Value: string);
     procedure SetVerboseLog(const Value: Boolean);
     procedure SetMaxResults(const Value: Integer);
@@ -110,6 +122,10 @@ type
     property OrganizeUsesAfterAddingNewUsesUnit : Boolean read GetOrganizeUsesAfterAddingNewUsesUnit  write SetOrganizeUsesAfterAddingNewUsesUnit;
     property EnableUnusedUsesHighlight          : Boolean read GetEnableUnusedUsesHighlight           write SetEnableUnusedUsesHighlight;
     property Language                           : Integer read GetLanguage                            write SetLanguage;
+    property ShortcutImport: string read GetShortcutImport write SetShortcutImport;
+    property ShortcutUnused: string read GetShortcutUnused write SetShortcutUnused;
+    property ShortcutOrganize: string read GetShortcutOrganize write SetShortcutOrganize;
+    property ShortcutSearch: string read GetShortcutSearch write SetShortcutSearch;
     // Unused Uses extra rules, one "text=Unit" per line: when the text is in
     // the code, the unit counts as used.
     property UnusedRules: string read GetUnusedRules write SetUnusedRules;
@@ -171,6 +187,10 @@ const
   CONF_ALWAYSUSEINTERFACESECTION_ENABLED = 'ALWAYSUSEINTERFACESECTION_ENABLED';
   CONF_ORGANIZE_USES_AFTER_ADDING_NEW_USES_UNIT = 'ORGANIZE_USES_AFTER_ADDING_NEW_USES_UNIT';
   CONF_LANGUAGE = 'LANGUAGE';
+  CONF_SHORTCUT_IMPORT = 'SHORTCUT_IMPORT';
+  CONF_SHORTCUT_UNUSED = 'SHORTCUT_UNUSED';
+  CONF_SHORTCUT_ORGANIZE = 'SHORTCUT_ORGANIZE';
+  CONF_SHORTCUT_SEARCH = 'SHORTCUT_SEARCH';
   CONF_VERBOSE_LOG = 'VERBOSE_LOG';
   CONF_MAX_RESULTS = 'MAX_RESULTS';
   RECENT_UNITS_SECTION = {$IFDEF FPC}'RECENTUNITS_LAZARUS'{$ELSE}'RECENTUNITS'{$ENDIF};
@@ -267,6 +287,10 @@ begin
     Result.EnableUnusedUsesHighlight        := Settings.EnableUnusedUsesHighlight;
     Result.BreakLineForNonDomainUses        := Settings.BreakLineForNonDomainUses;
     Result.Language                         := Settings.Language;
+    Result.ShortcutImport := Settings.ShortcutImport;
+    Result.ShortcutUnused := Settings.ShortcutUnused;
+    Result.ShortcutOrganize := Settings.ShortcutOrganize;
+    Result.ShortcutSearch := Settings.ShortcutSearch;
     Result.UnusedRules := Settings.UnusedRules;
     Result.VerboseLog := Settings.VerboseLog;
     Result.MaxResults := Settings.MaxResults;
@@ -630,6 +654,50 @@ begin
   finally
     List.Free;
   end;
+end;
+
+function TSettings.GetShortcutSearch: string;
+begin
+  Result := FIni.ReadString(SETTINGS_SECTION, CONF_SHORTCUT_SEARCH, 'Ctrl+Shift+A');
+end;
+
+procedure TSettings.SetShortcutSearch(const Value: string);
+begin
+  FIni.WriteString(SETTINGS_SECTION, CONF_SHORTCUT_SEARCH, Value);
+  FIni.UpdateFile;
+end;
+
+function TSettings.GetShortcutOrganize: string;
+begin
+  Result := FIni.ReadString(SETTINGS_SECTION, CONF_SHORTCUT_ORGANIZE, 'Ctrl+Shift+U');
+end;
+
+procedure TSettings.SetShortcutOrganize(const Value: string);
+begin
+  FIni.WriteString(SETTINGS_SECTION, CONF_SHORTCUT_ORGANIZE, Value);
+  FIni.UpdateFile;
+end;
+
+function TSettings.GetShortcutUnused: string;
+begin
+  Result := FIni.ReadString(SETTINGS_SECTION, CONF_SHORTCUT_UNUSED, 'Ctrl+Shift+L');
+end;
+
+procedure TSettings.SetShortcutUnused(const Value: string);
+begin
+  FIni.WriteString(SETTINGS_SECTION, CONF_SHORTCUT_UNUSED, Value);
+  FIni.UpdateFile;
+end;
+
+function TSettings.GetShortcutImport: string;
+begin
+  Result := FIni.ReadString(SETTINGS_SECTION, CONF_SHORTCUT_IMPORT, 'Ctrl+Shift+I');
+end;
+
+procedure TSettings.SetShortcutImport(const Value: string);
+begin
+  FIni.WriteString(SETTINGS_SECTION, CONF_SHORTCUT_IMPORT, Value);
+  FIni.UpdateFile;
 end;
 
 procedure TSettings.SetLanguage(const Value: Integer);
