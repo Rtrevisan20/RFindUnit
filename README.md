@@ -155,12 +155,13 @@ Ou use o instalador: compile `Installer/Installer.dproj`, feche o Delphi e execu
 2. **Compile** e depois **Use → Install**
 3. Confirme a reconstrução da IDE
 
-Ou pela linha de comando, com a IDE fechada:
+Ou pelo script, com a IDE fechada (compila o pacote, registra e reconstrói a IDE):
 
 ```
-lazbuild --add-package Packages\Lazarus\HDFindUnit.Lazarus.lpk
-lazbuild --build-ide=
+Installer\install-lazarus.cmd C:\lazarus
 ```
+
+O primeiro parâmetro é a pasta do Lazarus (padrão `C:\lazarus`); para uma configuração secundária, acrescente `--pcp=C:\pasta\da\config`.
 
 As configurações ficam em `%APPDATA%\DelphiFindUnit\memoryconfig.ini`, compartilhado pelas duas IDEs.
 
