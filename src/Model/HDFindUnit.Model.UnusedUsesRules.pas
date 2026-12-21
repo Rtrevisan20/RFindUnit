@@ -7,6 +7,9 @@
 
 interface
 
+uses
+  Classes;
+
 type
   TCodeScanState = (csCode, csBraceComment, csParenComment);
 
@@ -21,6 +24,11 @@ function IsFormInfraUnit(const UpperUnitName: string): Boolean;
 // in $(BDS)\source (also True on Lazarus, where there is no .dcp). False
 // means the unit ships only inside an IDE .dcp (DockForm, DeskUtil).
 function UnitExistsInIDE(const UnitName: string): Boolean;
+// Reads a .dfm/.fmx (text or binary) and adds to Names the first identifier
+// of every value that points to another object: "StyleBook = ViewMain.Style"
+// adds ViewMain, "DataSet = DM.Query" adds DM. Those links to other forms are
+// the only use of the unit in many forms, and they are not in the .pas.
+procedure ExtractFormReferences(const FormFile: string; Names: TStrings);
 
 implementation
 
@@ -219,6 +227,113 @@ begin
     GExistsCache.AddOrSetValue(UpperName, Result);
   finally
     GExistsCacheLock.Release;
+  end;
+end;
+
+function ReadFormText(const FormFile: string): string;
+const
+  VA_IDENT = 7; // TValueType.vaIdent: identifiers and object references
+var
+  Input: TMemoryStream;
+  Data: PByte;
+  I, Len, K: Integer;
+  Raw: AnsiString;
+  Valid, HasDot: Boolean;
+begin
+  Result := '';
+  Input := TMemoryStream.Create;
+  try
+    Input.LoadFromFile(FormFile);
+    if Input.Size = 0 then
+      Exit;
+    Data := PByte(Input.Memory);
+    if (Data[0] <> $FF) and not ((Input.Size >= 4) and (Data[0] = Ord('T'))
+      and (Data[1] = Ord('P')) and (Data[2] = Ord('F')) and (Data[3] = Ord('0'))) then
+    begin
+      // Text form.
+      SetString(Raw, PAnsiChar(Input.Memory), Input.Size);
+      Result := string(Raw);
+      Exit;
+    end;
+
+    // Binary form: the RTL converters stop at value types they do not know
+    // (FPC fails on FMX forms), so the identifier values are read directly:
+    // vaIdent, length byte, text. Each becomes a "Value = <ident>" line.
+    I := 0;
+    while I < Input.Size - 2 do
+    begin
+      if Data[I] = VA_IDENT then
+      begin
+        Len := Data[I + 1];
+        if (Len > 2) and (I + 2 + Len <= Input.Size) then
+        begin
+          Valid := CharInSet(Char(Data[I + 2]), ['A'..'Z', 'a'..'z', '_']);
+          HasDot := False;
+          K := 0;
+          while Valid and (K < Len) do
+          begin
+            if Data[I + 2 + K] = Ord('.') then
+              HasDot := True
+            else if not CharInSet(Char(Data[I + 2 + K]), ['A'..'Z', 'a'..'z', '0'..'9', '_']) then
+              Valid := False;
+            Inc(K);
+          end;
+          if Valid and HasDot then
+          begin
+            SetString(Raw, PAnsiChar(@Data[I + 2]), Len);
+            Result := Result + 'Value = ' + string(Raw) + sLineBreak;
+            Inc(I, 1 + Len);
+          end;
+        end;
+      end;
+      Inc(I);
+    end;
+  finally
+    Input.Free;
+  end;
+end;
+
+procedure ExtractFormReferences(const FormFile: string; Names: TStrings);
+var
+  Lines: TStringList;
+  Line: string;
+  EqPos, I, Start: Integer;
+  Ident: string;
+begin
+  if not FileExists(FormFile) then
+    Exit;
+  Lines := TStringList.Create;
+  try
+    try
+      Lines.Text := ReadFormText(FormFile);
+    except
+      on E: Exception do
+      begin
+        Logger.Error('ExtractFormReferences(%s): %s', [FormFile, E.Message]);
+        Exit;
+      end;
+    end;
+    for Line in Lines do
+    begin
+      // "  Name = Value": only values that start with an identifier followed
+      // by a dot (strings, numbers, sets and plain enum values are skipped).
+      EqPos := Pos(' = ', Line);
+      if EqPos = 0 then
+        Continue;
+      I := EqPos + 3;
+      if (I > Length(Line)) or not CharInSet(Line[I], ['A'..'Z', 'a'..'z', '_']) then
+        Continue;
+      Start := I;
+      while (I <= Length(Line)) and CharInSet(Line[I], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+        Inc(I);
+      if (I > Length(Line)) or (Line[I] <> '.') then
+        Continue;
+      Ident := Copy(Line, Start, I - Start);
+      if Names.IndexOf(Ident) < 0 then
+        Names.Add(Ident);
+    end;
+  finally
+    Lines.Free;
   end;
 end;
 

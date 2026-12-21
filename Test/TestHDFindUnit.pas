@@ -73,6 +73,7 @@ type
     procedure UsesLevels;
     procedure FormatSortedByLevelWithBreaks;
     procedure FormatOnOneLineWrapsAtLimit;
+    procedure FormReferencesTextAndBinary;
   end;
 
 implementation
@@ -507,6 +508,55 @@ begin
     Eq('  Classes, SysUtils,'#13#10'  Windows;', FormatUsesItems(List), 'alphabetical, wrapped at 20');
   finally
     List.Free;
+  end;
+end;
+
+procedure TTestUsesRules.FormReferencesTextAndBinary;
+const
+  FORM_TEXT =
+    'object ViewSenha: TViewSenha'#13#10 +
+    '  Caption = ''Mudar.Senha'''#13#10 +
+    '  StyleBook = ViewMain.Style'#13#10 +
+    '  Align = Client'#13#10 +
+    '  object Grid: TGrid'#13#10 +
+    '    DataSource = DM.Source'#13#10 +
+    '    Font.Style = [fsBold]'#13#10 +
+    '  end'#13#10 +
+    'end'#13#10;
+var
+  Dir, TextFile, BinFile: string;
+  Src, Bin: TMemoryStream;
+  Names: TStringList;
+  Text: {$IFDEF FPC}string{$ELSE}AnsiString{$ENDIF};
+begin
+  Dir := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP'));
+  TextFile := Dir + 'rfu_form_text.fmx';
+  BinFile := Dir + 'rfu_form_bin.fmx';
+  Text := FORM_TEXT;
+  Src := TMemoryStream.Create;
+  Bin := TMemoryStream.Create;
+  Names := TStringList.Create;
+  try
+    Src.WriteBuffer(Text[1], Length(Text));
+    Src.SaveToFile(TextFile);
+    Src.Position := 0;
+    ObjectTextToResource(Src, Bin);
+    Bin.SaveToFile(BinFile);
+
+    ExtractFormReferences(TextFile, Names);
+    Eq('ViewMain,DM', Names.CommaText, 'text form');
+    Names.Clear;
+    ExtractFormReferences(BinFile, Names);
+    Eq('ViewMain,DM', Names.CommaText, 'binary form');
+    Names.Clear;
+    ExtractFormReferences(Dir + 'rfu_missing.fmx', Names);
+    Eq(0, Names.Count, 'missing file');
+  finally
+    Names.Free;
+    Bin.Free;
+    Src.Free;
+    DeleteFile(TextFile);
+    DeleteFile(BinFile);
   end;
 end;
 

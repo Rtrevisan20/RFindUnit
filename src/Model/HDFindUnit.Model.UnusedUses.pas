@@ -535,6 +535,23 @@ begin
           Inc(J);
       end;
     end;
+
+    // Links to other forms stored only in the form file
+    // ("StyleBook = ViewMain.Style"): ViewMain is a variable of the unit
+    // that declares the other form.
+    SourceLines.Clear;
+    ExtractFormReferences(ChangeFileExt(FFilePath, '.dfm'), SourceLines);
+    ExtractFormReferences(ChangeFileExt(FFilePath, '.fmx'), SourceLines);
+    ExtractFormReferences(ChangeFileExt(FFilePath, '.lfm'), SourceLines);
+    for Word in SourceLines do
+    begin
+      WordUpper := UpperCase(Word);
+      if (not FIgnoredTypes.ContainsKey(WordUpper)) and (not Result.ContainsKey(WordUpper)) then
+      begin
+        Result.Add(WordUpper, Word);
+        Logger.Debug('GetUsedTypes fallback: added %s from form file', [Word]);
+      end;
+    end;
   finally
     SourceLines.Free;
   end;
