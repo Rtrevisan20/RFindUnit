@@ -23,6 +23,7 @@ uses
   HDFindUnit.Model.Interf.Translation,
   Classes,
   Generics.Collections,
+  SyncObjs,
   SysUtils
 {$IFNDEF FPC}
   ,
@@ -49,6 +50,9 @@ type
     FLibraryPathLoading: Boolean;
     FProjectPathLoading: Boolean;
     FDestroying: Boolean;
+    // Signaled when a scan finishes (or on destroy): wakes the threads that
+    // wait for the indexes (WaitDependenciasReady).
+    FScanFinished: TEvent;
 {$IFDEF FPC}
     // Library paths computed on the main thread (they use IDE macros) and
     // handed to the background scan.
@@ -111,6 +115,7 @@ type
     procedure RemoveUnusedUses;
 
     function AreDependenciasReady: Boolean;
+    function WaitDependenciasReady(TimeoutMs: Cardinal): Boolean;
   end;
 
 implementation
@@ -218,6 +223,7 @@ end;
 
 constructor TEnvironmentController.Create;
 begin
+  FScanFinished := TEvent.Create(nil, True, False, '');
   FAutoImport := TAutoImport.Create(FindUnitDir + AUTO_IMPORT_FILE);
   FAutoImport.Resolver := ResolveUniqueUnit;
   FAutoImport.Load;
@@ -358,6 +364,7 @@ begin
   // The indexing threads use this object (and the units controllers): stop
   // them and wait for them before freeing anything.
   FDestroying := True;
+  FScanFinished.SetEvent;
   WaitCount := 0;
   repeat
     if FProjectPathWorker <> nil then FProjectPathWorker.RemoveCallBack;
@@ -382,6 +389,7 @@ begin
   {$ENDIF}
   FProjectUnits.Free;
   FLibraryPath.Free;
+  FScanFinished.Free;
   inherited;
 end;
 
@@ -756,6 +764,7 @@ begin
   end;
   FLibraryPath.Units := FindUnits;
   FLibraryPath.Ready := True;
+  FScanFinished.SetEvent;
 end;
 
 procedure TEnvironmentController.OnFinishedProjectPathScan(FindUnits: TUnits);
@@ -768,6 +777,7 @@ begin
 
   FProjectUnits.Units := FindUnits;
   FProjectUnits.Ready := True;
+  FScanFinished.SetEvent;
 end;
 
 procedure TEnvironmentController.OrganizeUses;
@@ -899,6 +909,33 @@ end;
 function TEnvironmentController.AreDependenciasReady: Boolean;
 begin
   Result := IsProjectsUnitReady and IsLibraryPathsUnitReady;
+end;
+
+function TEnvironmentController.WaitDependenciasReady(TimeoutMs: Cardinal): Boolean;
+var
+  Start, Elapsed: UInt64;
+begin
+  Start := GetTickCount64;
+  repeat
+    Result := AreDependenciasReady;
+    if Result or FDestroying then
+      Exit;
+    Elapsed := GetTickCount64 - Start;
+    if Elapsed >= TimeoutMs then
+      Exit;
+    // Woken as soon as a scan finishes; the event is reset before each
+    // wait, so a scan that ends while one part is still loading does not
+    // turn this into a busy loop.
+    FScanFinished.ResetEvent;
+    if AreDependenciasReady then
+      Exit(True);
+    // At most 500 ms per wait: another waiter may reset the event between
+    // our check and our wait.
+    if TimeoutMs - Elapsed > 500 then
+      FScanFinished.WaitFor(500)
+    else
+      FScanFinished.WaitFor(TimeoutMs - Elapsed);
+  until False;
 end;
 
 {$IFNDEF FPC}

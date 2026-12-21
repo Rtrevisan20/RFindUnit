@@ -851,7 +851,6 @@ end;
 procedure TUnsedUsesProcessor.Process;
 var
   Step: string;
-  WaitCount: Integer;
   Stopwatch: TStopwatch;
   StepWatch: TStopwatch;
 begin
@@ -860,16 +859,10 @@ begin
   // Process runs in background threads: it must not call the IDE (OTA is
   // not thread-safe), so it does not start the indexing itself. The caller
   // starts it on the main thread (ForceRunDependencies); here we only wait.
-  WaitCount := 0;
-  while not FEnvControl.AreDependenciasReady do
+  if not FEnvControl.WaitDependenciasReady(10000) then
   begin
-    Sleep(200);
-    Inc(WaitCount);
-    if WaitCount >= 50 then
-    begin
-      FErrorMessage := 'indexing not ready';
-      Exit;
-    end;
+    FErrorMessage := 'indexing not ready';
+    Exit;
   end;
 
   FUnitNode := nil;

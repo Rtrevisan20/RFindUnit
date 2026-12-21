@@ -400,24 +400,14 @@ begin
   var
     UnusedUses: TUnsedUsesProcessor;
     ResultMsg: string;
-    WaitCount: Integer;
   begin
-    if not EnvControl.AreDependenciasReady then
+    if not EnvControl.WaitDependenciasReady(10000) then
     begin
-      WaitCount := 0;
-      while not EnvControl.AreDependenciasReady do
+      TThread.Synchronize(nil, procedure
       begin
-        Sleep(200);
-        Inc(WaitCount);
-        if WaitCount >= 50 then
-        begin
-          TThread.Synchronize(nil, procedure
-          begin
-            TfrmMessage.ShowInfoToUser(Translation.GetUnusedUsesIndexing);
-          end);
-          Exit;
-        end;
-      end;
+        TfrmMessage.ShowInfoToUser(Translation.GetUnusedUsesIndexing);
+      end);
+      Exit;
     end;
 
     if not EnvControl.IsFileIndexed(FilePath) then

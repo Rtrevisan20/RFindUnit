@@ -13,6 +13,8 @@ type
     function PasExists(PasName: string): Boolean;
     function IsFileIndexed(FilePath: string): Boolean;
     function AreDependenciasReady: Boolean;
+    // Waits (without polling) until the indexes are ready, up to TimeoutMs.
+    function WaitDependenciasReady(TimeoutMs: Cardinal): Boolean;
     procedure ForceRunDependencies;
   end;
 
