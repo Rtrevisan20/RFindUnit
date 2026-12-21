@@ -733,6 +733,7 @@ begin
   end
   else
     StringStream := TStringStream(SourceStream);
+  FLexer.FileName := UnitName;
   FLexer.Origin := StringStream.GetDataString;
   ParseFile;
   if OwnStream then

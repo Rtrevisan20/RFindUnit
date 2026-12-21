@@ -112,6 +112,8 @@ function TIncludeHandlerInc.GetIncludeFileContent(const ParentFileName, IncludeN
 var
   ItemInc: TIncItem;
   FileInc: TStringList;
+  Found: Boolean;
+  LocalPath: string;
 begin
   Content := '';
   FileName := '';
@@ -119,10 +121,25 @@ begin
 
   FLock.Acquire;
   try
-    if not FIncList.TryGetValue(UpperCase(IncludeName), ItemInc) then
-      Exit;
+    Found := FIncList.TryGetValue(UpperCase(IncludeName), ItemInc);
   finally
     FLock.Release;
+  end;
+
+  // The list only has the .inc files of the search paths (top folder). An
+  // include is first looked up next to the file that includes it: FPC units
+  // such as DateUtils are a single "{$I dateutil.inc}" with the whole unit
+  // inside, and were indexed empty.
+  if not Found then
+  begin
+    LocalPath := ExtractFilePath(ParentFileName) + IncludeName;
+    if (not FileExists(LocalPath)) and (ExtractFileExt(IncludeName) = '') then
+      LocalPath := LocalPath + '.inc';
+    if (ExtractFilePath(ParentFileName) = '') or not FileExists(LocalPath) then
+      Exit;
+    ItemInc.Loaded := False;
+    ItemInc.Content := '';
+    ItemInc.FilePath := LocalPath;
   end;
 
   if ItemInc.Loaded then
@@ -139,11 +156,16 @@ begin
       FileInc.LoadFromFile(ItemInc.FilePath);
       ItemInc.Content := FileInc.Text;
       ItemInc.Loaded := True;
-      FLock.Acquire;
-      try
-        FIncList.AddOrSetValue(UpperCase(IncludeName), ItemInc);
-      finally
-        FLock.Release;
+      // A local include is not cached by name: another folder may have a
+      // different file with the same name.
+      if Found then
+      begin
+        FLock.Acquire;
+        try
+          FIncList.AddOrSetValue(UpperCase(IncludeName), ItemInc);
+        finally
+          FLock.Release;
+        end;
       end;
     except
       Exit;

@@ -305,6 +305,7 @@ type
     procedure SetSharedBuffer(SharedBuffer: PBufferRec);
     procedure DisposeBuffer(Buf: PBufferRec);
     function GetFileName: string;
+    procedure SetFileName(const Value: string);
     procedure UpdateScopedEnums;
     procedure DoOnComment(const CommentText: string);
   protected
@@ -370,7 +371,8 @@ type
     property UseDefines: Boolean read FUseDefines write FUseDefines;
     property ScopedEnums: Boolean read FScopedEnums;
     property IncludeHandler: IIncludeHandler read FIncludeHandler write FIncludeHandler;
-    property FileName: string read GetFileName;
+    // RFindUnit: set before Origin, so {$I} is resolved next to the file.
+    property FileName: string read GetFileName write SetFileName;
   end;
 
   TmwPasLex = class(TmwBasePasLex)
@@ -2638,6 +2640,11 @@ end;
 function TmwBasePasLex.GetFileName: string;
 begin
   Result := FBuffer.FileName;
+end;
+
+procedure TmwBasePasLex.SetFileName(const Value: string);
+begin
+  FBuffer.FileName := Value;
 end;
 
 function TmwBasePasLex.GetIncludeFileNameFromToken(const IncludeToken: string): string;

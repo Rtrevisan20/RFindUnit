@@ -54,6 +54,7 @@ type
   private type
     TTreeBuilderMethod = procedure of object;
   private
+    FSourceFileName: string;
     procedure BuildExpressionTree(ExpressionMethod: TTreeBuilderMethod);
     procedure BuildParametersList(ParametersListMethod: TTreeBuilderMethod);
     procedure RearrangeVarSection(const VarSect: TSyntaxNode);
@@ -2103,6 +2104,7 @@ begin
     Builder := TPasSyntaxTreeBuilder.Create;
     Builder.InterfaceOnly := InterfaceOnly;
     Builder.OnHandleString := OnHandleString;
+    Builder.FSourceFileName := FileName;
     try
       Builder.InitDefinesDefinedByCompiler;
       Builder.IncludeHandler := IncludeHandler;
@@ -2123,7 +2125,7 @@ begin
     FStack.Push(Result);
     try
       self.OnMessage := ParserMessage;
-      inherited Run('', SourceStream);
+      inherited Run(FSourceFileName, SourceStream);
     finally
       FStack.Pop;
     end;
