@@ -58,6 +58,8 @@ type
     function GetSettingsImportNotUsed: string;
     function GetSettingsDCUNoAccess: string;
     function GetSettingsDCPDistributed: string;
+    function GetSettingsSave: string;
+    function GetSettingsCancel: string;
     function GetSettingsMatchAlgorithm: string;
     function GetSettingsRememberChoices: string;
     function GetSettingsOrganizeUses: string;

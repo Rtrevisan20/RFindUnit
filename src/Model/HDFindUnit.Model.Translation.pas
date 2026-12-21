@@ -68,6 +68,8 @@ type
     function GetSettingsImportNotUsed: string; virtual; abstract;
     function GetSettingsDCUNoAccess: string; virtual; abstract;
 function GetSettingsDCPDistributed: string; virtual; abstract;
+    function GetSettingsSave: string; virtual; abstract;
+    function GetSettingsCancel: string; virtual; abstract;
     function GetSettingsMatchAlgorithm: string; virtual; abstract;
     function GetSettingsRememberChoices: string; virtual; abstract;
     function GetSettingsOrganizeUses: string; virtual; abstract;
@@ -152,6 +154,8 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetSettingsImportNotUsed: string; override;
     function GetSettingsDCUNoAccess: string; override;
     function GetSettingsDCPDistributed: string; override;
+    function GetSettingsSave: string; override;
+    function GetSettingsCancel: string; override;
     function GetSettingsMatchAlgorithm: string; override;
     function GetSettingsRememberChoices: string; override;
     function GetSettingsOrganizeUses: string; override;
@@ -236,6 +240,8 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetSettingsImportNotUsed: string; override;
     function GetSettingsDCUNoAccess: string; override;
     function GetSettingsDCPDistributed: string; override;
+    function GetSettingsSave: string; override;
+    function GetSettingsCancel: string; override;
     function GetSettingsMatchAlgorithm: string; override;
     function GetSettingsRememberChoices: string; override;
     function GetSettingsOrganizeUses: string; override;
@@ -514,6 +520,16 @@ end;
 function TTranslationPTBR.GetSettingsDCPDistributed: string;
 begin
   Result := 'Unit distribuída apenas via .dcp da IDE (ex: DockForm, DeskUtil)';
+end;
+
+function TTranslationPTBR.GetSettingsSave: string;
+begin
+  Result := 'Salvar';
+end;
+
+function TTranslationPTBR.GetSettingsCancel: string;
+begin
+  Result := 'Cancelar';
 end;
 
 function TTranslationPTBR.GetSettingsMatchAlgorithm: string;
@@ -871,6 +887,16 @@ end;
 function TTranslationEN.GetSettingsDCPDistributed: string;
 begin
   Result := 'Unit distributed only via IDE .dcp (e.g.: DockForm, DeskUtil)';
+end;
+
+function TTranslationEN.GetSettingsSave: string;
+begin
+  Result := 'Save';
+end;
+
+function TTranslationEN.GetSettingsCancel: string;
+begin
+  Result := 'Cancel';
 end;
 
 function TTranslationEN.GetSettingsMatchAlgorithm: string;

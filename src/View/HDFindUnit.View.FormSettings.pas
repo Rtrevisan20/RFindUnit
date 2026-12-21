@@ -84,6 +84,9 @@ type
     chbEnableHighlight: TCheckBox;
     lblLanguage: TLabel;
     cbbLanguage: TComboBox;
+    pnlButtons: TPanel;
+    btnSave: TButton;
+    btnCancel: TButton;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
@@ -287,6 +290,8 @@ begin
   grpSearchAlgorithm.Caption := Translation.GetSettingsMatchAlgorithm;
   chkMemorize.Caption := Translation.GetSettingsRememberChoices;
   chkOrganizeUses.Caption := Translation.GetSettingsOrganizeUses;
+  btnSave.Caption := Translation.GetSettingsSave;
+  btnCancel.Caption := Translation.GetSettingsCancel;
 
   ConfigurePages;
 end;
@@ -294,8 +299,14 @@ end;
 procedure TfrmSettings.FormDestroy(Sender: TObject);
 begin
   try
-    SaveSettings;
-    TSettings.ReloadSettings;
+    // Only "Save" (ModalResult = mrOk) writes the settings; Cancel, Esc and
+    // the X discard the changes. The translation is always restored from the
+    // global settings (the language combo previews it while open).
+    if ModalResult = mrOk then
+    begin
+      SaveSettings;
+      TSettings.ReloadSettings;
+    end;
     CreateTranslation(GlobalSettings.Language);
   except
     on E: Exception do

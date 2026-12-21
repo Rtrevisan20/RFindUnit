@@ -3,7 +3,7 @@ object frmSettings: TfrmSettings
   Top = 0
   BorderStyle = bsSizeToolWin
   Caption = 'Configura'#231#245'es'
-  ClientHeight = 437
+  ClientHeight = 478
   ClientWidth = 691
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
@@ -364,6 +364,36 @@ object frmSettings: TfrmSettings
         ScrollBars = ssHorizontal
         TabOrder = 0
       end
+    end
+  end
+  object pnlButtons: TPanel
+    Left = 0
+    Top = 437
+    Width = 691
+    Height = 41
+    Align = alBottom
+    BevelOuter = bvNone
+    TabOrder = 1
+    object btnSave: TButton
+      Left = 512
+      Top = 8
+      Width = 80
+      Height = 25
+      Anchors = [akTop, akRight]
+      Caption = 'Salvar'
+      ModalResult = 1
+      TabOrder = 0
+    end
+    object btnCancel: TButton
+      Left = 600
+      Top = 8
+      Width = 80
+      Height = 25
+      Anchors = [akTop, akRight]
+      Cancel = True
+      Caption = 'Cancelar'
+      ModalResult = 2
+      TabOrder = 1
     end
   end
 end

@@ -120,7 +120,7 @@ Severidade: 🔴 crítico (corrompe código, crash, recurso morto) · 🟠 alto 
 | 5 — Vazamentos/performance | B15, B48, B53 (+ unit grudada no 1º resultado da busca) | ✅ Corrigido em 2026-12-20. Compila em Delphi e Lazarus. **Falta testar na IDE** |
 | 6 — Médios/baixos | B30, B31, B34–B46, B51, B52, B55–B58 (B32/B33 já resolvidos no grupo 1) | ✅ Corrigido em 2026-12-20. Compila em Delphi e Lazarus. **Falta testar na IDE** |
 | 6 — Auto Import | B49, B54 | ✅ Implementado em 2026-12-20: import automático após build com falha (Delphi: `AfterCompile`; Lazarus: `OnProjectBuildingFinished`), detecção independente do idioma (Delphi: identificador entre aspas no Error Insight; Lazarus: mensagem FPC 5000), só importa identificadores memorizados. **Falta testar na IDE** |
-| 6 — Pendentes de decisão | ~~B50~~ ✅ removido, B45 parcial (botão Cancelar) | ⏳ Aguardando decisão do usuário |
+| 6 — Pendentes de decisão | ~~B50~~ ✅ removido, ~~B45~~ ✅ botões Salvar/Cancelar (só Salvar grava) | ✅ Corrigido em 2026-12-21 |
 
 ## 4. Ordem sugerida de correção
 
