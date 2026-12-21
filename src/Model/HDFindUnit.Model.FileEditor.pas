@@ -46,6 +46,7 @@ type
     function AddUsesInternal(UseUnit: TStringList{; var Writer: IOTAEditWriter}): Boolean; overload;
     function FindCommentedUses(const UnitName: string; out LineIndex: Integer; out NewLine: string): Boolean;
     function CanRewriteSection: Boolean;
+    function RegionHeaderEndLine: Integer;
   public
     constructor Create(SourceEditor: IOTASourceEditor);
     destructor Destroy; override;
@@ -482,11 +483,11 @@ begin
   PosChar := UsesPosition.EndPos -1;
   if not HaveUses then
   begin
-    Line := RegionPosition.StartLine + 1;
+    Line := RegionHeaderEndLine + 1;
     PosChar := 0;
 
     UnitContent := '  ' + UseUnit + ';';
-    if (RegionPosition.StartLine + 1 < FFullFileText.Count) and (Trim(FFullFileText[RegionPosition.StartLine + 1]) = '') then
+    if (Line < FFullFileText.Count) and (Trim(FFullFileText[Line]) = '') then
       UseUnit := #13#10 + 'uses' + #13#10 + UnitContent + #13#10
     else
       UseUnit := #13#10 + 'uses' + #13#10 + UnitContent + #13#10 + #13#10;
@@ -538,7 +539,14 @@ begin
       // very same place, keeping the blank line before it only if the
       // original had one.
       Line := FInsertLine;
-      if FBlankBefore then
+      if RegionHeaderEndLine >= FInsertLine then
+      begin
+        // The old block was above a {%CLASSGROUP} (placed there by an older
+        // version): it goes below it now.
+        Line := RegionHeaderEndLine + 1;
+        NewUses := #13#10 + 'uses' + #13#10 + NewUses + #13#10;
+      end
+      else if FBlankBefore then
         NewUses := #13#10 + 'uses' + #13#10 + NewUses + #13#10
       else
         NewUses := 'uses' + #13#10 + NewUses + #13#10;
@@ -546,7 +554,7 @@ begin
     end
     else
     begin
-      Line := RegionPosition.StartLine + 1;
+      Line := RegionHeaderEndLine + 1;
       NewUses := #13#10 + 'uses' + #13#10 + NewUses + #13#10;
     end;
 
@@ -705,6 +713,23 @@ end;
 function TFileRegion.IsRegionValid: Boolean;
 begin
   Result := FRegionPosition.StartLine >= 0;
+end;
+
+function TFileRegion.RegionHeaderEndLine: Integer;
+var
+  I: Integer;
+begin
+  // Last line of the section header: the "implementation" line or, in data
+  // modules, the {%CLASSGROUP 'Vcl.Controls.TControl'} that follows it. The
+  // IDE expects the directive right after "implementation" (components such
+  // as FastReport misbehave otherwise), so a new uses goes below it.
+  Result := FRegionPosition.StartLine;
+  I := Result + 1;
+  while (I < FFullFileText.Count) and (Trim(FFullFileText[I]) = '') do
+    Inc(I);
+  if (I < FFullFileText.Count)
+    and (Pos('{%CLASSGROUP', UpperCase(TrimLeft(FFullFileText[I]))) = 1) then
+    Result := I;
 end;
 
 procedure TFileRegion.OrganizeUses(var Writer: IOTAEditWriter);
