@@ -21,8 +21,6 @@ uses
   HDFindUnit.Model.Interf.Translation;
 {$ELSE}
   ToolsAPI,
-  Data.DB,
-  Datasnap.DBClient,
   HDFindUnit.Controller.OTAUtils,
   HDFindUnit.Model.ImageRepository,
   HDFindUnit.Model.Settings,
@@ -35,8 +33,6 @@ uses
   Vcl.Buttons,
   Vcl.ComCtrls,
   Vcl.Controls,
-  Vcl.DBCtrls,
-  Vcl.DBGrids,
   Vcl.ExtCtrls,
   Vcl.Forms,
   Vcl.Grids,
@@ -51,18 +47,11 @@ type
     tsAutoImport: TTabSheet;
     chkAutoEnabled: TCheckBox;
     grpAutoSettings: TGroupBox;
-{$IFDEF FPC}
+    // Same plain grid on Delphi and Lazarus (the Delphi TClientDataSet raised
+    // "Invalid parameter" and then the empty list erased the memory).
     grdAutoImport: TStringGrid;
     btnAddAutoImport: TButton;
     btnDeleteAutoImport: TButton;
-{$ELSE}
-    grdAutoImport: TDBGrid;
-    dtsAutoImport: TDataSource;
-    nvgAutoImport: TDBNavigator;
-    cdsAutoImport: TClientDataSet;
-    cdsAutoImportIDENTIFIER: TStringField;
-    cdsAutoImportUNIT: TStringField;
-{$ENDIF}
     tsGeneral: TTabSheet;
     grpGeneralSettings: TGroupBox;
     btn1: TButton;
@@ -106,10 +95,8 @@ type
     procedure pgcMainChange(Sender: TObject);
     procedure btnCreateProjectConfigurationClick(Sender: TObject);
     procedure cbbLanguageChange(Sender: TObject);
-{$IFDEF FPC}
     procedure btnAddAutoImportClick(Sender: TObject);
     procedure btnDeleteAutoImportClick(Sender: TObject);
-{$ENDIF}
   private
     FSettings: TSettings;
     FMemorizedOpened: Boolean;
@@ -321,7 +308,6 @@ begin
   FSettings.Free;
 end;
 
-{$IFDEF FPC}
 procedure TfrmSettings.InsertAutoImportInDataSet;
 var
   Values: TStrings;
@@ -333,7 +319,14 @@ begin
     if Values = nil then
       Exit;
 
-    grdAutoImport.RowCount := Values.Count + 1;
+    // At least one data row: the VCL grid refuses RowCount = FixedRows.
+    if Values.Count > 0 then
+      grdAutoImport.RowCount := Values.Count + 1
+    else
+    begin
+      grdAutoImport.RowCount := 2;
+      grdAutoImport.Rows[1].Clear;
+    end;
     grdAutoImport.Cells[0, 0] := 'IDENTIFIER';
     grdAutoImport.Cells[1, 0] := 'UNIT';
     for I := 0 to Values.Count - 1 do begin
@@ -372,66 +365,20 @@ begin
 end;
 
 procedure TfrmSettings.btnDeleteAutoImportClick(Sender: TObject);
-begin
-  if grdAutoImport.Row <= 0 then
-    Exit;
-  grdAutoImport.DeleteRow(grdAutoImport.Row);
-end;
-
-{$ELSE}
-procedure TfrmSettings.InsertAutoImportInDataSet;
 var
-  Values: TStrings;
   I: Integer;
 begin
-  FMemorizedOpened := True;
-  Values := FSettings.AutoImportValue;
-  try
-    if Values = nil then
-      Exit;
-
-    if not cdsAutoImport.Active then
-      cdsAutoImport.CreateDataSet;
-
-    for I := 0 to Values.Count - 1 do begin
-      cdsAutoImport.Append;
-      cdsAutoImportIDENTIFIER.AsString := Values.Names[i];
-      cdsAutoImportUNIT.AsString := Values.ValueFromIndex[i];
-      cdsAutoImport.Post;
-    end;
-
-    with cdsAutoImport.IndexDefs.AddIndexDef do begin
-      Name := cdsAutoImportIDENTIFIER.FieldName + 'Idx';
-      Fields := cdsAutoImportIDENTIFIER.FieldName;
-      Options := [ixCaseInsensitive];
-    end;
-    cdsAutoImport.IndexName := cdsAutoImportIDENTIFIER.FieldName + 'Idx';
-  finally
-    Values.Free;
-  end;
-end;
-
-procedure TfrmSettings.InsertDataSetInAutoImport;
-var
-  Values: TStrings;
-begin
-  if not FMemorizedOpened then
+  if (grdAutoImport.Row <= 0) or (grdAutoImport.RowCount <= 1) then
     Exit;
-
-  Values := TStringList.Create;
-  cdsAutoImport.DisableControls;
-  try
-    cdsAutoImport.First;
-    while not cdsAutoImport.Eof do begin
-      Values.Values[UpperCase(cdsAutoImportIDENTIFIER.AsString)] := cdsAutoImportUNIT.AsString;
-      cdsAutoImport.Next;
-    end;
-    FSettings.AutoImportValue := Values;
-  finally
-    Values.Free;
-  end;
+  // DeleteRow is protected in the VCL grid: rows are shifted up by hand.
+  for I := grdAutoImport.Row to grdAutoImport.RowCount - 2 do
+    grdAutoImport.Rows[I].Assign(grdAutoImport.Rows[I + 1]);
+  if grdAutoImport.RowCount > 2 then
+    grdAutoImport.RowCount := grdAutoImport.RowCount - 1
+  else
+    grdAutoImport.Rows[1].Clear;
 end;
-{$ENDIF}
+
 
 procedure TfrmSettings.lblLinkClick(Sender: TObject);
 var

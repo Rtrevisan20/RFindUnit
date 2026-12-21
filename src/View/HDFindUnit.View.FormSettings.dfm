@@ -298,33 +298,18 @@ object frmSettings: TfrmSettings
     end
     object tsAutoImport: TTabSheet
       Caption = 'Importa'#231#227'o Autom'#225'tica'
-      object grdAutoImport: TDBGrid
+      object grdAutoImport: TStringGrid
         Left = 0
         Top = 48
         Width = 683
-        Height = 336
-        Align = alClient
-        DataSource = dtsAutoImport
-        Options = [dgEditing, dgTitles, dgIndicator, dgColumnResize, dgColLines, dgRowLines, dgTabs, dgTitleClick, dgTitleHotTrack]
+        Height = 328
+        Anchors = [akLeft, akTop, akRight, akBottom]
+        ColCount = 2
+        DefaultColWidth = 300
+        FixedCols = 0
+        RowCount = 2
+        Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goRangeSelect, goColSizing, goEditing, goTabs]
         TabOrder = 1
-        TitleFont.Charset = DEFAULT_CHARSET
-        TitleFont.Color = clWindowText
-        TitleFont.Height = -11
-        TitleFont.Name = 'Tahoma'
-        TitleFont.Style = []
-        Columns = <
-          item
-            Expanded = False
-            FieldName = 'IDENTIFIER'
-            Width = 300
-            Visible = True
-          end
-          item
-            Expanded = False
-            FieldName = 'UNIT'
-            Width = 300
-            Visible = True
-          end>
       end
       object grpAutoSettings: TGroupBox
         Left = 0
@@ -337,7 +322,7 @@ object frmSettings: TfrmSettings
         object chkAutoEnabled: TCheckBox
           Left = 16
           Top = 18
-          Width = 65
+          Width = 440
           Height = 21
           Caption = 'Habilitado'
           TabOrder = 1
@@ -352,15 +337,25 @@ object frmSettings: TfrmSettings
           OnClick = btn1Click
         end
       end
-      object nvgAutoImport: TDBNavigator
-        Left = 0
-        Top = 384
-        Width = 683
+      object btnAddAutoImport: TButton
+        Left = 8
+        Top = 382
+        Width = 80
         Height = 25
-        DataSource = dtsAutoImport
-        Align = alBottom
-        ConfirmDelete = False
+        Anchors = [akLeft, akBottom]
+        Caption = 'Adicionar'
         TabOrder = 2
+        OnClick = btnAddAutoImportClick
+      end
+      object btnDeleteAutoImport: TButton
+        Left = 94
+        Top = 382
+        Width = 80
+        Height = 25
+        Anchors = [akLeft, akBottom]
+        Caption = 'Excluir'
+        TabOrder = 3
+        OnClick = btnDeleteAutoImportClick
       end
     end
     object tsUnusedUses: TTabSheet
@@ -377,25 +372,6 @@ object frmSettings: TfrmSettings
         ScrollBars = ssHorizontal
         TabOrder = 0
       end
-    end
-  end
-  object dtsAutoImport: TDataSource
-    DataSet = cdsAutoImport
-    Left = 582
-    Top = 80
-  end
-  object cdsAutoImport: TClientDataSet
-    Aggregates = <>
-    Params = <>
-    Left = 487
-    Top = 81
-    object cdsAutoImportIDENTIFIER: TStringField
-      FieldName = 'IDENTIFIER'
-      Size = 200
-    end
-    object cdsAutoImportUNIT: TStringField
-      FieldName = 'UNIT'
-      Size = 200
     end
   end
 end

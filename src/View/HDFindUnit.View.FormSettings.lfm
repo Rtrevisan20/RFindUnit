@@ -321,6 +321,8 @@ object frmSettings: TfrmSettings
         Width = 683
         Align = alClient
         ColCount = 2
+        DefaultColWidth = 300
+        FixedCols = 0
         Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goRangeSelect, goColSizing, goEditing, goTabs]
         RowCount = 2
         TabOrder = 1
@@ -340,7 +342,7 @@ object frmSettings: TfrmSettings
           Left = 16
           Height = 17
           Top = 18
-          Width = 65
+          Width = 440
           Caption = 'Habilitado'
           TabOrder = 1
         end

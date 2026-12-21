@@ -164,7 +164,8 @@ destructor TRfPaintUnsuedUses.Destroy;
 begin
   RemoveNotifier;
   FRcDir.Free;
-  HourGlass.Free; // one PNG per instance, it used to leak
+  // HourGlass is NOT freed here: it is the shared image cached by
+  // TFindUnitImageRepository (freeing it gave a double free on close).
   inherited;
 end;
 

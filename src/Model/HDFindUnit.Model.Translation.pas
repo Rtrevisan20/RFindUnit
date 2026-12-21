@@ -410,7 +410,7 @@ end;
 
 function TTranslationPTBR.GetSettingsEnabled: string;
 begin
-  Result := 'Habilitado';
+  Result := 'Importar units automaticamente ao compilar com erro';
 end;
 
 function TTranslationPTBR.GetSettingsOpenConfigFile: string;
@@ -772,7 +772,7 @@ end;
 
 function TTranslationEN.GetSettingsEnabled: string;
 begin
-  Result := 'Enabled';
+  Result := 'Import units automatically when the build fails';
 end;
 
 function TTranslationEN.GetSettingsOpenConfigFile: string;
