@@ -60,6 +60,11 @@ type
     procedure CorruptFileIsIgnored;
   end;
 
+  TTestTranslation = class(TRFUTestCase)
+  published
+    procedure TextsAndTemplates;
+  end;
+
 implementation
 
 uses
@@ -70,6 +75,7 @@ uses
   HDFindUnit.Model.SearchString,
   HDFindUnit.Model.Settings,
   HDFindUnit.Model.IncluderHandlerInc,
+  HDFindUnit.Model.Translation,
   HDFindUnit.Model.ResultsImportanceCalculator;
 
 function ParseSample: TPasFile;
@@ -396,17 +402,32 @@ begin
   end;
 end;
 
+{ TTestTranslation }
+
+procedure TTestTranslation.TextsAndTemplates;
+begin
+  Eq('English', CreateTranslation(1).GetName, 'EN name');
+  Eq('Unit X added to interface uses.', CreateTranslation(1).GetUnitAddedToInterface('X'), 'EN template %s');
+  Eq('3/10 Processing...', CreateTranslation(1).GetStatusProcessing(3, 10), 'EN template %d');
+  Eq('2 unit(s) removed from the uses clause.', CreateTranslation(1).GetRemoveUnusedDone(2), 'EN count');
+  Ok(Pos('100%', CreateTranslation(0).GetUnusedUsesError('100%')) > 0, 'argument with % is kept');
+  Ok(CreateTranslation(0).GetName <> CreateTranslation(1).GetName, 'PT and EN differ');
+  Ok(CreateTranslation(5).GetName = CreateTranslation(0).GetName, 'unknown index falls back to PT-BR');
+end;
+
 initialization
 {$IFDEF FPC}
   RegisterTest(TTestUtils);
   RegisterTest(TTestPasParser);
   RegisterTest(TTestSearch);
   RegisterTest(TTestIndexCache);
+  RegisterTest(TTestTranslation);
 {$ELSE}
   RegisterTest(TTestUtils.Suite);
   RegisterTest(TTestPasParser.Suite);
   RegisterTest(TTestSearch.Suite);
   RegisterTest(TTestIndexCache.Suite);
+  RegisterTest(TTestTranslation.Suite);
 {$ENDIF}
 
 end.

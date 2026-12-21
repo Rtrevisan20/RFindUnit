@@ -13,293 +13,357 @@ implementation
 uses
   SysUtils;
 
+// One entry per IRFUTranslation method, in the order of the interface.
+// Texts with parameters are Format templates (%s / %d).
 type
-  TTranslationBase = class(TInterfacedObject, IRFUTranslation)
-  protected
-    function GetName: string; virtual; abstract;
+  TRFUText = (
+    txName,
+    txUnusedUsesIndexing,
+    txUnusedUsesAnalyzing,
+    txUnusedUsesAllUsed,
+    txUnusedUsesUnused,
+    txUnusedUsesError,
+    txUnusedUsesNotIndexed,
+    txOrganizeUsesDone,
+    txOrganizeUsesWarning,
+    txUnitAddedToInterface,
+    txUnitAddedToImplementation,
+    txStatusReady,
+    txStatusPreparing,
+    txStatusProcessing,
+    txStatusFilesProcessed,
+    txErrorRefreshLibraryPath,
+    txErrorRefreshProject,
+    txSettingsTitle,
+    txSettingsGeneral,
+    txSettingsShortcuts,
+    txSettingsAutoImport,
+    txSettingsUnusedUses,
+    txSettingsLanguage,
+    txSettingsEnabled,
+    txSettingsOpenConfigFile,
+    txSettingsAlwaysInterface,
+    txSettingsSortByLevel,
+    txSettingsSortByLevelHint,
+    txSettingsSortAlphabetic,
+    txSettingsBreakLine,
+    txSettingsBlankLineNamespace,
+    txSettingsBlankLineNamespaceHint,
+    txSettingsOrganizeAfterInsert,
+    txSettingsGroupNonNamespace,
+    txSettingsGroupNonNamespaceHint,
+    txSettingsDontBreakNonNamespace,
+    txSettingsDontBreakNonNamespaceHint,
+    txSettingsBreakLineAt,
+    txSettingsSortHint,
+    txSettingsCreateProjectConfig,
+    txSettingsEnableHighlight,
+    txSettingsUnderlineMeaning,
+    txSettingsImportNotUsed,
+    txSettingsDCUNoAccess,
+    txSettingsDCPDistributed,
+    txSettingsSave,
+    txSettingsCancel,
+    txSettingsShortcutsDelphi,
+    txSettingsNoProjectOpen,
+    txSettingsIgnoredUses,
+    txSettingsUnusedRules,
+    txRemoveUnusedSaveFirst,
+    txRemoveUnusedDone,
+    txRemoveUnusedConfirm,
+    txMenuRemoveUnusedUses,
+    txSettingsVerboseLog,
+    txSettingsMaxResults,
+    txSettingsMatchAlgorithm,
+    txSettingsRememberChoices,
+    txSettingsOrganizeUses,
+    txFormSearchTitle,
+    txFormSearchOptions,
+    txFormSearchResult,
+    txFormSearchSearch,
+    txFormSearchAddTo,
+    txFormSearchInterface,
+    txFormSearchImplementation,
+    txFormSearchAdd,
+    txFormSearchSearchHint,
+    txFormSearchRefresh,
+    txFormSearchSearchLibraryPath,
+    txFormSearchSearchProject,
+    txFormSearchConfigure,
+    txFormSearchTooManyResults,
+    txFormSearchTooManyResultsHint,
+    txAutoImportNoUnitsToImport,
+    txMenuTitle,
+    txMenuForceRegister,
+    txMenuSearchUnit,
+    txMenuOrganizeUses,
+    txMenuUnusedUses,
+    txMenuImportMissingUnits);
 
-    function GetUnusedUsesIndexing: string; virtual; abstract;
-    function GetUnusedUsesAnalyzing: string; virtual; abstract;
-    function GetUnusedUsesAllUsed: string; virtual; abstract;
-    function GetUnusedUsesUnused(const Units: string): string; virtual; abstract;
-    function GetUnusedUsesError(const Msg: string): string; virtual; abstract;
-    function GetUnusedUsesNotIndexed: string; virtual; abstract;
+  TRFUTexts = array[TRFUText] of string;
 
-    function GetOrganizeUsesDone: string; virtual; abstract;
-    function GetOrganizeUsesWarning: string; virtual; abstract;
+const
+  PTBR_TEXTS: TRFUTexts = (
+    {Name} 'Português (BR)',
+    {UnusedUsesIndexing} 'Indexação do projeto ainda em andamento. Aguarde alguns segundos e tente novamente.',
+    {UnusedUsesAnalyzing} 'Analisando units não utilizadas...',
+    {UnusedUsesAllUsed} 'Todas as units estão sendo utilizadas.',
+    {UnusedUsesUnused} 'Units não utilizadas: %s',
+    {UnusedUsesError} 'Erro ao analisar units: %s',
+    {UnusedUsesNotIndexed} 'O arquivo atual não pertence ao projeto ou biblioteca indexados. Abra o projeto correto (ou aguarde a indexação terminar) e tente novamente.',
+    {OrganizeUsesDone} 'Uses organizadas.',
+    {OrganizeUsesWarning} 'Se as Uses contiverem comentários ou IFDEF, não serão organizadas.',
+    {UnitAddedToInterface} 'Unit %s adicionada às uses de interface.',
+    {UnitAddedToImplementation} 'Unit %s adicionada às uses de implementation.',
+    {StatusReady} 'Pronto',
+    {StatusPreparing} 'Preparando...',
+    {StatusProcessing} '%d/%d Processando...',
+    {StatusFilesProcessed} '%d/%d Arquivos processados...',
+    {ErrorRefreshLibraryPath} 'Erro ao atualizar Library Path: %s',
+    {ErrorRefreshProject} 'Erro ao atualizar projeto: %s',
+    {SettingsTitle} 'Configurações',
+    {SettingsGeneral} 'Geral',
+    {SettingsShortcuts} 'Atalhos',
+    {SettingsAutoImport} 'Importação Automática',
+    {SettingsUnusedUses} 'Uses não utilizados',
+    {SettingsLanguage} 'Idioma',
+    {SettingsEnabled} 'Importar units automaticamente ao compilar com erro',
+    {SettingsOpenConfigFile} 'Abrir arquivo de configurações',
+    {SettingsAlwaysInterface} 'Sempre importar para a seção de interface',
+    {SettingsSortByLevel} 'Classificar uses por nível (RTL > VCL > Third-party)',
+    {SettingsSortByLevelHint} 'Classifique por nível: RTL, VCL, Third-party, Projeto',
+    {SettingsSortAlphabetic} 'Classificar Uses por ordem alfabética',
+    {SettingsBreakLine} 'Quebre a linha a cada nova entrada Uses',
+    {SettingsBlankLineNamespace} 'Linha em branco entre namespaces',
+    {SettingsBlankLineNamespaceHint} 'Classifique e quebre linha devem estar marcados para usar esta opção',
+    {SettingsOrganizeAfterInsert} 'Organize os Uses após inserir uma nova unit no Uses',
+    {SettingsGroupNonNamespace} 'Agrupar units sem namespace',
+    {SettingsGroupNonNamespaceHint} 'Classifique e quebre linha devem estar marcados para usar esta opção',
+    {SettingsDontBreakNonNamespace} 'Não quebre a linha para units sem namespace',
+    {SettingsDontBreakNonNamespaceHint} 'Classifique e quebre linha devem estar marcados para usar esta opção',
+    {SettingsBreakLineAt} 'Quebra de linha na posição',
+    {SettingsSortHint} 'Organização das Uses',
+    {SettingsCreateProjectConfig} 'Criar configuração para este projeto',
+    {SettingsEnableHighlight} 'Habilitar destaque de units não utilizadas (underline no código)',
+    {SettingsUnderlineMeaning} 'Significado das cores do sublinhado:',
+    {SettingsImportNotUsed} 'Importação não utilizada',
+    {SettingsDCUNoAccess} 'Unit não indexada: só existe o .dcu ou o fonte está fora'
+          + #10'do Library/Browsing Path. Não é possível verificar se é usada.',
+    {SettingsDCPDistributed} 'Unit distribuída apenas via .dcp da IDE (ex: DockForm, DeskUtil)',
+    {SettingsSave} 'Salvar',
+    {SettingsCancel} 'Cancelar',
+    {SettingsShortcutsDelphi} 'Atalhos (vale após salvar)',
+    {SettingsNoProjectOpen} 'Abra (e salve) um projeto para criar a configuração dele.',
+    {SettingsIgnoredUses} 'Units ignoradas (nunca marcadas como não utilizadas, separadas por vírgula):',
+    {SettingsUnusedRules} 'Regras extras: texto no código = unit considerada usada (uma por linha, ex.: .ToJSONObject=DataSet.Serialize)',
+    {RemoveUnusedSaveFirst} 'Salve o arquivo antes de remover as uses não utilizadas (a análise usa o arquivo salvo).',
+    {RemoveUnusedDone} '%d unit(s) removida(s) do uses.',
+    {RemoveUnusedConfirm} 'Remover estas units não utilizadas do uses?' + sLineBreak + sLineBreak + '%s',
+    {MenuRemoveUnusedUses} 'Remover uses não utilizadas',
+    {SettingsVerboseLog} 'Log detalhado (diagnóstico)',
+    {SettingsMaxResults} 'Máx. de resultados na busca:',
+    {SettingsMatchAlgorithm} 'Algoritmo de busca por correspondência',
+    {SettingsRememberChoices} 'Armazene opções para usar na importação automática (Ctrl + Shift + I)',
+    {SettingsOrganizeUses} 'Organizar uses (Ctrl + Shift + U)',
+    {FormSearchTitle} 'Pesquisar Units',
+    {FormSearchOptions} 'Opções',
+    {FormSearchResult} 'Resultado',
+    {FormSearchSearch} 'Pesquisar',
+    {FormSearchAddTo} 'Adicionar à:',
+    {FormSearchInterface} '&Interface',
+    {FormSearchImplementation} 'Im&plementation',
+    {FormSearchAdd} '&Adicionar',
+    {FormSearchSearchHint} 'Digite sua pesquisa...',
+    {FormSearchRefresh} '&Atualizar',
+    {FormSearchSearchLibraryPath} 'Procurar nas Units do Library Path',
+    {FormSearchSearchProject} 'Pesquisar nas Units do Projeto',
+    {FormSearchConfigure} 'Configurações',
+    {FormSearchTooManyResults} 'Existem muitos resultados em sua pesquisa, não estou mostrando tudo. Digite uma busca maior.',
+    {FormSearchTooManyResultsHint} 'Lembre-se que você pode criar buscas incrementais como: "string replace", ou procurar os argumentos separadamente.',
+    {AutoImportNoUnitsToImport} 'Não há uses disponíveis para importação.',
+    {MenuTitle} 'RFindUnit',
+    {MenuForceRegister} 'Forçar registro de atalhos',
+    {MenuSearchUnit} 'Procurar Unit',
+    {MenuOrganizeUses} 'Organizar Uses',
+    {MenuUnusedUses} 'Uses não utilizadas',
+    {MenuImportMissingUnits} 'Importar Units Faltantes');
 
-    function GetUnitAddedToInterface(const UnitName: string): string; virtual; abstract;
-    function GetUnitAddedToImplementation(const UnitName: string): string; virtual; abstract;
+const
+  EN_TEXTS: TRFUTexts = (
+    {Name} 'English',
+    {UnusedUsesIndexing} 'Project indexing still in progress. Please wait a few seconds and try again.',
+    {UnusedUsesAnalyzing} 'Analyzing unused units...',
+    {UnusedUsesAllUsed} 'All units are being used.',
+    {UnusedUsesUnused} 'Unused units: %s',
+    {UnusedUsesError} 'Error analyzing units: %s',
+    {UnusedUsesNotIndexed} 'The current file is not part of the indexed project or library. Open the correct project (or wait for indexing to finish) and try again.',
+    {OrganizeUsesDone} 'Uses organized.',
+    {OrganizeUsesWarning} 'If Uses contain comments or IFDEF, they will not be organized.',
+    {UnitAddedToInterface} 'Unit %s added to interface uses.',
+    {UnitAddedToImplementation} 'Unit %s added to implementation uses.',
+    {StatusReady} 'Ready',
+    {StatusPreparing} 'Preparing...',
+    {StatusProcessing} '%d/%d Processing...',
+    {StatusFilesProcessed} '%d/%d Files processed...',
+    {ErrorRefreshLibraryPath} 'Error refreshing Library Path: %s',
+    {ErrorRefreshProject} 'Error refreshing project: %s',
+    {SettingsTitle} 'Settings',
+    {SettingsGeneral} 'General',
+    {SettingsShortcuts} 'Shortcuts',
+    {SettingsAutoImport} 'Auto Import',
+    {SettingsUnusedUses} 'Unused Uses',
+    {SettingsLanguage} 'Language',
+    {SettingsEnabled} 'Import units automatically when the build fails',
+    {SettingsOpenConfigFile} 'Open configuration file',
+    {SettingsAlwaysInterface} 'Always import to interface section',
+    {SettingsSortByLevel} 'Sort uses by level (RTL > VCL > Third-party)',
+    {SettingsSortByLevelHint} 'Sort by level: RTL, VCL, Third-party, Project',
+    {SettingsSortAlphabetic} 'Sort uses alphabetically',
+    {SettingsBreakLine} 'Break line at each new Uses entry',
+    {SettingsBlankLineNamespace} 'Blank line between namespaces',
+    {SettingsBlankLineNamespaceHint} 'Sort and Break line should be checked in order to use this option',
+    {SettingsOrganizeAfterInsert} 'Organize Uses after inserting a new unit',
+    {SettingsGroupNonNamespace} 'Group units without namespace',
+    {SettingsGroupNonNamespaceHint} 'Sort and Break line should be checked in order to use this option',
+    {SettingsDontBreakNonNamespace} 'Do not break line for units without namespace',
+    {SettingsDontBreakNonNamespaceHint} 'Sort and Break line should be checked in order to use this option',
+    {SettingsBreakLineAt} 'Break line at position',
+    {SettingsSortHint} 'Uses Organization',
+    {SettingsCreateProjectConfig} 'Create configuration for this project',
+    {SettingsEnableHighlight} 'Enable unused units highlight (underline in code)',
+    {SettingsUnderlineMeaning} 'Underline color meaning:',
+    {SettingsImportNotUsed} 'Unused import',
+    {SettingsDCUNoAccess} 'Unit not indexed: only the .dcu exists or the source is outside'
+          + #10'the Library/Browsing Path. Its use cannot be verified.',
+    {SettingsDCPDistributed} 'Unit distributed only via IDE .dcp (e.g.: DockForm, DeskUtil)',
+    {SettingsSave} 'Save',
+    {SettingsCancel} 'Cancel',
+    {SettingsShortcutsDelphi} 'Shortcuts (applied when saved)',
+    {SettingsNoProjectOpen} 'Open (and save) a project to create its settings.',
+    {SettingsIgnoredUses} 'Ignored units (never reported as unused, comma separated):',
+    {SettingsUnusedRules} 'Extra rules: text in the code = unit counted as used (one per line, e.g. .ToJSONObject=DataSet.Serialize)',
+    {RemoveUnusedSaveFirst} 'Save the file before removing unused uses (the analysis reads the saved file).',
+    {RemoveUnusedDone} '%d unit(s) removed from the uses clause.',
+    {RemoveUnusedConfirm} 'Remove these unused units from the uses clause?' + sLineBreak + sLineBreak + '%s',
+    {MenuRemoveUnusedUses} 'Remove Unused Uses',
+    {SettingsVerboseLog} 'Verbose log (diagnostics)',
+    {SettingsMaxResults} 'Max. search results:',
+    {SettingsMatchAlgorithm} 'Match search algorithm',
+    {SettingsRememberChoices} 'Remember choices for auto import (Ctrl + Shift + I)',
+    {SettingsOrganizeUses} 'Organize uses (Ctrl + Shift + U)',
+    {FormSearchTitle} 'Find Units',
+    {FormSearchOptions} 'Options',
+    {FormSearchResult} 'Result',
+    {FormSearchSearch} 'Search',
+    {FormSearchAddTo} 'Add to:',
+    {FormSearchInterface} '&Interface',
+    {FormSearchImplementation} 'Im&plementation',
+    {FormSearchAdd} '&Add',
+    {FormSearchSearchHint} 'Type your search...',
+    {FormSearchRefresh} '&Refresh',
+    {FormSearchSearchLibraryPath} 'Search Library Path units',
+    {FormSearchSearchProject} 'Search Project units',
+    {FormSearchConfigure} 'Settings',
+    {FormSearchTooManyResults} 'There are too many results, not showing everything. Type a bigger search.',
+    {FormSearchTooManyResultsHint} 'Remember you can create incremental searches like: "string replace", or search for arguments separately.',
+    {AutoImportNoUnitsToImport} 'No uses available for auto-importation.',
+    {MenuTitle} 'RFindUnit',
+    {MenuForceRegister} 'Force register shortcuts',
+    {MenuSearchUnit} 'Find Unit',
+    {MenuOrganizeUses} 'Organize Uses',
+    {MenuUnusedUses} 'Unused Uses',
+    {MenuImportMissingUnits} 'Import Missing Units');
 
+type
+  TTranslation = class(TInterfacedObject, IRFUTranslation)
+  private
+    FEnglish: Boolean;
+    function Text(Key: TRFUText): string;
+  public
+    constructor Create(English: Boolean);
 
-    function GetStatusReady: string; virtual; abstract;
-    function GetStatusPreparing: string; virtual; abstract;
-    function GetStatusProcessing(const Current, Total: Integer): string; virtual; abstract;
-    function GetStatusFilesProcessed(const Current, Total: Integer): string; virtual; abstract;
-
-    function GetErrorRefreshLibraryPath(const Msg: string): string; virtual; abstract;
-    function GetErrorRefreshProject(const Msg: string): string; virtual; abstract;
-
-    function GetSettingsTitle: string; virtual; abstract;
-    function GetSettingsGeneral: string; virtual; abstract;
-    function GetSettingsShortcuts: string; virtual; abstract;
-    function GetSettingsAutoImport: string; virtual; abstract;
-    function GetSettingsUnusedUses: string; virtual; abstract;
-    function GetSettingsLanguage: string; virtual; abstract;
-    function GetSettingsEnabled: string; virtual; abstract;
-    function GetSettingsOpenConfigFile: string; virtual; abstract;
-    function GetSettingsAlwaysInterface: string; virtual; abstract;
-    function GetSettingsSortByLevel: string; virtual; abstract;
-    function GetSettingsSortByLevelHint: string; virtual; abstract;
-    function GetSettingsSortAlphabetic: string; virtual; abstract;
-    function GetSettingsBreakLine: string; virtual; abstract;
-    function GetSettingsBlankLineNamespace: string; virtual; abstract;
-    function GetSettingsBlankLineNamespaceHint: string; virtual; abstract;
-    function GetSettingsOrganizeAfterInsert: string; virtual; abstract;
-    function GetSettingsGroupNonNamespace: string; virtual; abstract;
-    function GetSettingsGroupNonNamespaceHint: string; virtual; abstract;
-    function GetSettingsDontBreakNonNamespace: string; virtual; abstract;
-    function GetSettingsDontBreakNonNamespaceHint: string; virtual; abstract;
-    function GetSettingsBreakLineAt: string; virtual; abstract;
-    function GetSettingsSortHint: string; virtual; abstract;
-    function GetSettingsCreateProjectConfig: string; virtual; abstract;
-    function GetSettingsEnableHighlight: string; virtual; abstract;
-    function GetSettingsUnderlineMeaning: string; virtual; abstract;
-    function GetSettingsImportNotUsed: string; virtual; abstract;
-    function GetSettingsDCUNoAccess: string; virtual; abstract;
-function GetSettingsDCPDistributed: string; virtual; abstract;
-    function GetSettingsSave: string; virtual; abstract;
-    function GetSettingsCancel: string; virtual; abstract;
-    function GetSettingsShortcutsDelphi: string; virtual; abstract;
-    function GetSettingsNoProjectOpen: string; virtual; abstract;
-    function GetSettingsIgnoredUses: string; virtual; abstract;
-    function GetSettingsUnusedRules: string; virtual; abstract;
-    function GetRemoveUnusedSaveFirst: string; virtual; abstract;
-    function GetRemoveUnusedDone(Count: Integer): string; virtual; abstract;
-    function GetRemoveUnusedConfirm(const Units: string): string; virtual; abstract;
-    function GetMenuRemoveUnusedUses: string; virtual; abstract;
-    function GetSettingsVerboseLog: string; virtual; abstract;
-    function GetSettingsMaxResults: string; virtual; abstract;
-    function GetSettingsMatchAlgorithm: string; virtual; abstract;
-    function GetSettingsRememberChoices: string; virtual; abstract;
-    function GetSettingsOrganizeUses: string; virtual; abstract;
-
-    function GetFormSearchTitle: string; virtual; abstract;
-    function GetFormSearchOptions: string; virtual; abstract;
-    function GetFormSearchResult: string; virtual; abstract;
-    function GetFormSearchSearch: string; virtual; abstract;
-    function GetFormSearchAddTo: string; virtual; abstract;
-    function GetFormSearchInterface: string; virtual; abstract;
-    function GetFormSearchImplementation: string; virtual; abstract;
-    function GetFormSearchAdd: string; virtual; abstract;
-    function GetFormSearchSearchHint: string; virtual; abstract;
-    function GetFormSearchRefresh: string; virtual; abstract;
-    function GetFormSearchSearchLibraryPath: string; virtual; abstract;
-    function GetFormSearchSearchProject: string; virtual; abstract;
-    function GetFormSearchConfigure: string; virtual; abstract;
-    function GetFormSearchTooManyResults: string; virtual; abstract;
-    function GetFormSearchTooManyResultsHint: string; virtual; abstract;
-
-    function GetAutoImportNoUnitsToImport: string; virtual; abstract;
-
-    function GetMenuTitle: string; virtual; abstract;
-    function GetMenuForceRegister: string; virtual; abstract;
-    function GetMenuSearchUnit: string; virtual; abstract;
-    function GetMenuOrganizeUses: string; virtual; abstract;
-    function GetMenuUnusedUses: string; virtual; abstract;
-    function GetMenuImportMissingUnits: string; virtual; abstract;
-  end;
-
-  TTranslationPTBR = class(TTranslationBase)
-  protected
-    function GetName: string; override;
-
-    function GetUnusedUsesIndexing: string; override;
-    function GetUnusedUsesAnalyzing: string; override;
-    function GetUnusedUsesAllUsed: string; override;
-    function GetUnusedUsesUnused(const Units: string): string; override;
-    function GetUnusedUsesError(const Msg: string): string; override;
-    function GetUnusedUsesNotIndexed: string; override;
-
-    function GetOrganizeUsesDone: string; override;
-    function GetOrganizeUsesWarning: string; override;
-
-    function GetUnitAddedToInterface(const UnitName: string): string; override;
-    function GetUnitAddedToImplementation(const UnitName: string): string; override;
-
-
-    function GetStatusReady: string; override;
-    function GetStatusPreparing: string; override;
-    function GetStatusProcessing(const Current, Total: Integer): string; override;
-    function GetStatusFilesProcessed(const Current, Total: Integer): string; override;
-
-    function GetErrorRefreshLibraryPath(const Msg: string): string; override;
-    function GetErrorRefreshProject(const Msg: string): string; override;
-
-    function GetSettingsTitle: string; override;
-    function GetSettingsGeneral: string; override;
-    function GetSettingsShortcuts: string; override;
-    function GetSettingsAutoImport: string; override;
-    function GetSettingsUnusedUses: string; override;
-    function GetSettingsLanguage: string; override;
-    function GetSettingsEnabled: string; override;
-    function GetSettingsOpenConfigFile: string; override;
-    function GetSettingsAlwaysInterface: string; override;
-    function GetSettingsSortByLevel: string; override;
-    function GetSettingsSortByLevelHint: string; override;
-    function GetSettingsSortAlphabetic: string; override;
-    function GetSettingsBreakLine: string; override;
-    function GetSettingsBlankLineNamespace: string; override;
-    function GetSettingsBlankLineNamespaceHint: string; override;
-    function GetSettingsOrganizeAfterInsert: string; override;
-    function GetSettingsGroupNonNamespace: string; override;
-    function GetSettingsGroupNonNamespaceHint: string; override;
-    function GetSettingsDontBreakNonNamespace: string; override;
-    function GetSettingsDontBreakNonNamespaceHint: string; override;
-    function GetSettingsBreakLineAt: string; override;
-    function GetSettingsSortHint: string; override;
-    function GetSettingsCreateProjectConfig: string; override;
-    function GetSettingsEnableHighlight: string; override;
-    function GetSettingsUnderlineMeaning: string; override;
-    function GetSettingsImportNotUsed: string; override;
-    function GetSettingsDCUNoAccess: string; override;
-    function GetSettingsDCPDistributed: string; override;
-    function GetSettingsSave: string; override;
-    function GetSettingsCancel: string; override;
-    function GetSettingsShortcutsDelphi: string; override;
-    function GetSettingsNoProjectOpen: string; override;
-    function GetSettingsIgnoredUses: string; override;
-    function GetSettingsUnusedRules: string; override;
-    function GetRemoveUnusedSaveFirst: string; override;
-    function GetRemoveUnusedDone(Count: Integer): string; override;
-    function GetRemoveUnusedConfirm(const Units: string): string; override;
-    function GetMenuRemoveUnusedUses: string; override;
-    function GetSettingsVerboseLog: string; override;
-    function GetSettingsMaxResults: string; override;
-    function GetSettingsMatchAlgorithm: string; override;
-    function GetSettingsRememberChoices: string; override;
-    function GetSettingsOrganizeUses: string; override;
-
-    function GetFormSearchTitle: string; override;
-    function GetFormSearchOptions: string; override;
-    function GetFormSearchResult: string; override;
-    function GetFormSearchSearch: string; override;
-    function GetFormSearchAddTo: string; override;
-    function GetFormSearchInterface: string; override;
-    function GetFormSearchImplementation: string; override;
-    function GetFormSearchAdd: string; override;
-    function GetFormSearchSearchHint: string; override;
-    function GetFormSearchRefresh: string; override;
-    function GetFormSearchSearchLibraryPath: string; override;
-    function GetFormSearchSearchProject: string; override;
-    function GetFormSearchConfigure: string; override;
-    function GetFormSearchTooManyResults: string; override;
-    function GetFormSearchTooManyResultsHint: string; override;
-
-    function GetAutoImportNoUnitsToImport: string; override;
-
-    function GetMenuTitle: string; override;
-    function GetMenuForceRegister: string; override;
-    function GetMenuSearchUnit: string; override;
-    function GetMenuOrganizeUses: string; override;
-    function GetMenuUnusedUses: string; override;
-    function GetMenuImportMissingUnits: string; override;
-  end;
-
-  TTranslationEN = class(TTranslationBase)
-  protected
-    function GetName: string; override;
-
-    function GetUnusedUsesIndexing: string; override;
-    function GetUnusedUsesAnalyzing: string; override;
-    function GetUnusedUsesAllUsed: string; override;
-    function GetUnusedUsesUnused(const Units: string): string; override;
-    function GetUnusedUsesError(const Msg: string): string; override;
-    function GetUnusedUsesNotIndexed: string; override;
-
-    function GetOrganizeUsesDone: string; override;
-    function GetOrganizeUsesWarning: string; override;
-
-    function GetUnitAddedToInterface(const UnitName: string): string; override;
-    function GetUnitAddedToImplementation(const UnitName: string): string; override;
-
-
-    function GetStatusReady: string; override;
-    function GetStatusPreparing: string; override;
-    function GetStatusProcessing(const Current, Total: Integer): string; override;
-    function GetStatusFilesProcessed(const Current, Total: Integer): string; override;
-
-    function GetErrorRefreshLibraryPath(const Msg: string): string; override;
-    function GetErrorRefreshProject(const Msg: string): string; override;
-
-    function GetSettingsTitle: string; override;
-    function GetSettingsGeneral: string; override;
-    function GetSettingsShortcuts: string; override;
-    function GetSettingsAutoImport: string; override;
-    function GetSettingsUnusedUses: string; override;
-    function GetSettingsLanguage: string; override;
-    function GetSettingsEnabled: string; override;
-    function GetSettingsOpenConfigFile: string; override;
-    function GetSettingsAlwaysInterface: string; override;
-    function GetSettingsSortByLevel: string; override;
-    function GetSettingsSortByLevelHint: string; override;
-    function GetSettingsSortAlphabetic: string; override;
-    function GetSettingsBreakLine: string; override;
-    function GetSettingsBlankLineNamespace: string; override;
-    function GetSettingsBlankLineNamespaceHint: string; override;
-    function GetSettingsOrganizeAfterInsert: string; override;
-    function GetSettingsGroupNonNamespace: string; override;
-    function GetSettingsGroupNonNamespaceHint: string; override;
-    function GetSettingsDontBreakNonNamespace: string; override;
-    function GetSettingsDontBreakNonNamespaceHint: string; override;
-    function GetSettingsBreakLineAt: string; override;
-    function GetSettingsSortHint: string; override;
-    function GetSettingsCreateProjectConfig: string; override;
-    function GetSettingsEnableHighlight: string; override;
-    function GetSettingsUnderlineMeaning: string; override;
-    function GetSettingsImportNotUsed: string; override;
-    function GetSettingsDCUNoAccess: string; override;
-    function GetSettingsDCPDistributed: string; override;
-    function GetSettingsSave: string; override;
-    function GetSettingsCancel: string; override;
-    function GetSettingsShortcutsDelphi: string; override;
-    function GetSettingsNoProjectOpen: string; override;
-    function GetSettingsIgnoredUses: string; override;
-    function GetSettingsUnusedRules: string; override;
-    function GetRemoveUnusedSaveFirst: string; override;
-    function GetRemoveUnusedDone(Count: Integer): string; override;
-    function GetRemoveUnusedConfirm(const Units: string): string; override;
-    function GetMenuRemoveUnusedUses: string; override;
-    function GetSettingsVerboseLog: string; override;
-    function GetSettingsMaxResults: string; override;
-    function GetSettingsMatchAlgorithm: string; override;
-    function GetSettingsRememberChoices: string; override;
-    function GetSettingsOrganizeUses: string; override;
-
-    function GetFormSearchTitle: string; override;
-    function GetFormSearchOptions: string; override;
-    function GetFormSearchResult: string; override;
-    function GetFormSearchSearch: string; override;
-    function GetFormSearchAddTo: string; override;
-    function GetFormSearchInterface: string; override;
-    function GetFormSearchImplementation: string; override;
-    function GetFormSearchAdd: string; override;
-    function GetFormSearchSearchHint: string; override;
-    function GetFormSearchRefresh: string; override;
-    function GetFormSearchSearchLibraryPath: string; override;
-    function GetFormSearchSearchProject: string; override;
-    function GetFormSearchConfigure: string; override;
-    function GetFormSearchTooManyResults: string; override;
-    function GetFormSearchTooManyResultsHint: string; override;
-
-    function GetAutoImportNoUnitsToImport: string; override;
-
-    function GetMenuTitle: string; override;
-    function GetMenuForceRegister: string; override;
-    function GetMenuSearchUnit: string; override;
-    function GetMenuOrganizeUses: string; override;
-    function GetMenuUnusedUses: string; override;
-    function GetMenuImportMissingUnits: string; override;
+    function GetName: string;
+    function GetUnusedUsesIndexing: string;
+    function GetUnusedUsesAnalyzing: string;
+    function GetUnusedUsesAllUsed: string;
+    function GetUnusedUsesUnused(const Units: string): string;
+    function GetUnusedUsesError(const Msg: string): string;
+    function GetUnusedUsesNotIndexed: string;
+    function GetOrganizeUsesDone: string;
+    function GetOrganizeUsesWarning: string;
+    function GetUnitAddedToInterface(const UnitName: string): string;
+    function GetUnitAddedToImplementation(const UnitName: string): string;
+    function GetStatusReady: string;
+    function GetStatusPreparing: string;
+    function GetStatusProcessing(const Current, Total: Integer): string;
+    function GetStatusFilesProcessed(const Current, Total: Integer): string;
+    function GetErrorRefreshLibraryPath(const Msg: string): string;
+    function GetErrorRefreshProject(const Msg: string): string;
+    function GetSettingsTitle: string;
+    function GetSettingsGeneral: string;
+    function GetSettingsShortcuts: string;
+    function GetSettingsAutoImport: string;
+    function GetSettingsUnusedUses: string;
+    function GetSettingsLanguage: string;
+    function GetSettingsEnabled: string;
+    function GetSettingsOpenConfigFile: string;
+    function GetSettingsAlwaysInterface: string;
+    function GetSettingsSortByLevel: string;
+    function GetSettingsSortByLevelHint: string;
+    function GetSettingsSortAlphabetic: string;
+    function GetSettingsBreakLine: string;
+    function GetSettingsBlankLineNamespace: string;
+    function GetSettingsBlankLineNamespaceHint: string;
+    function GetSettingsOrganizeAfterInsert: string;
+    function GetSettingsGroupNonNamespace: string;
+    function GetSettingsGroupNonNamespaceHint: string;
+    function GetSettingsDontBreakNonNamespace: string;
+    function GetSettingsDontBreakNonNamespaceHint: string;
+    function GetSettingsBreakLineAt: string;
+    function GetSettingsSortHint: string;
+    function GetSettingsCreateProjectConfig: string;
+    function GetSettingsEnableHighlight: string;
+    function GetSettingsUnderlineMeaning: string;
+    function GetSettingsImportNotUsed: string;
+    function GetSettingsDCUNoAccess: string;
+    function GetSettingsDCPDistributed: string;
+    function GetSettingsSave: string;
+    function GetSettingsCancel: string;
+    function GetSettingsShortcutsDelphi: string;
+    function GetSettingsNoProjectOpen: string;
+    function GetSettingsIgnoredUses: string;
+    function GetSettingsUnusedRules: string;
+    function GetRemoveUnusedSaveFirst: string;
+    function GetRemoveUnusedDone(Count: Integer): string;
+    function GetRemoveUnusedConfirm(const Units: string): string;
+    function GetMenuRemoveUnusedUses: string;
+    function GetSettingsVerboseLog: string;
+    function GetSettingsMaxResults: string;
+    function GetSettingsMatchAlgorithm: string;
+    function GetSettingsRememberChoices: string;
+    function GetSettingsOrganizeUses: string;
+    function GetFormSearchTitle: string;
+    function GetFormSearchOptions: string;
+    function GetFormSearchResult: string;
+    function GetFormSearchSearch: string;
+    function GetFormSearchAddTo: string;
+    function GetFormSearchInterface: string;
+    function GetFormSearchImplementation: string;
+    function GetFormSearchAdd: string;
+    function GetFormSearchSearchHint: string;
+    function GetFormSearchRefresh: string;
+    function GetFormSearchSearchLibraryPath: string;
+    function GetFormSearchSearchProject: string;
+    function GetFormSearchConfigure: string;
+    function GetFormSearchTooManyResults: string;
+    function GetFormSearchTooManyResultsHint: string;
+    function GetAutoImportNoUnitsToImport: string;
+    function GetMenuTitle: string;
+    function GetMenuForceRegister: string;
+    function GetMenuSearchUnit: string;
+    function GetMenuOrganizeUses: string;
+    function GetMenuUnusedUses: string;
+    function GetMenuImportMissingUnits: string;
   end;
 
 var
@@ -307,855 +371,156 @@ var
 
 function CreateTranslation(const LangIndex: Integer): IRFUTranslation;
 begin
-  case LangIndex of
-    1: Result := TTranslationEN.Create;
-  else
-    Result := TTranslationPTBR.Create;
-  end;
+  // 0 = PT-BR (default), 1 = EN
+  Result := TTranslation.Create(LangIndex = 1);
   FCurrentTranslation := Result;
 end;
 
 function Translation: IRFUTranslation;
 begin
   if FCurrentTranslation = nil then
-    FCurrentTranslation := TTranslationPTBR.Create;
+    FCurrentTranslation := TTranslation.Create(False);
   Result := FCurrentTranslation;
 end;
 
-{ TTranslationPTBR }
+{ TTranslation }
 
-function TTranslationPTBR.GetName: string;
+constructor TTranslation.Create(English: Boolean);
 begin
-  Result := 'Português (BR)';
+  inherited Create;
+  FEnglish := English;
 end;
 
-function TTranslationPTBR.GetUnusedUsesIndexing: string;
+function TTranslation.Text(Key: TRFUText): string;
 begin
-  Result := 'Indexação do projeto ainda em andamento. Aguarde alguns segundos e tente novamente.';
+  if FEnglish then
+    Result := EN_TEXTS[Key]
+  else
+    Result := PTBR_TEXTS[Key];
 end;
 
-function TTranslationPTBR.GetUnusedUsesAnalyzing: string;
+function TTranslation.GetName: string; begin Result := Text(txName); end;
+function TTranslation.GetUnusedUsesIndexing: string; begin Result := Text(txUnusedUsesIndexing); end;
+function TTranslation.GetUnusedUsesAnalyzing: string; begin Result := Text(txUnusedUsesAnalyzing); end;
+function TTranslation.GetUnusedUsesAllUsed: string; begin Result := Text(txUnusedUsesAllUsed); end;
+function TTranslation.GetUnusedUsesUnused(const Units: string): string;
 begin
-  Result := 'Analisando units não utilizadas...';
+  Result := Format(Text(txUnusedUsesUnused), [Units]);
 end;
 
-function TTranslationPTBR.GetUnusedUsesAllUsed: string;
+function TTranslation.GetUnusedUsesError(const Msg: string): string;
 begin
-  Result := 'Todas as units estão sendo utilizadas.';
+  Result := Format(Text(txUnusedUsesError), [Msg]);
 end;
 
-function TTranslationPTBR.GetUnusedUsesUnused(const Units: string): string;
+function TTranslation.GetUnusedUsesNotIndexed: string; begin Result := Text(txUnusedUsesNotIndexed); end;
+function TTranslation.GetOrganizeUsesDone: string; begin Result := Text(txOrganizeUsesDone); end;
+function TTranslation.GetOrganizeUsesWarning: string; begin Result := Text(txOrganizeUsesWarning); end;
+function TTranslation.GetUnitAddedToInterface(const UnitName: string): string;
 begin
-  Result := 'Units não utilizadas: ' + Units;
+  Result := Format(Text(txUnitAddedToInterface), [UnitName]);
 end;
 
-function TTranslationPTBR.GetUnusedUsesError(const Msg: string): string;
+function TTranslation.GetUnitAddedToImplementation(const UnitName: string): string;
 begin
-  Result := 'Erro ao analisar units: ' + Msg;
+  Result := Format(Text(txUnitAddedToImplementation), [UnitName]);
 end;
 
-function TTranslationPTBR.GetUnusedUsesNotIndexed: string;
+function TTranslation.GetStatusReady: string; begin Result := Text(txStatusReady); end;
+function TTranslation.GetStatusPreparing: string; begin Result := Text(txStatusPreparing); end;
+function TTranslation.GetStatusProcessing(const Current, Total: Integer): string;
 begin
-  Result := 'O arquivo atual não pertence ao projeto ou biblioteca indexados. Abra o projeto correto (ou aguarde a indexação terminar) e tente novamente.';
+  Result := Format(Text(txStatusProcessing), [Current, Total]);
 end;
 
-function TTranslationPTBR.GetOrganizeUsesDone: string;
+function TTranslation.GetStatusFilesProcessed(const Current, Total: Integer): string;
 begin
-  Result := 'Uses organizadas.';
+  Result := Format(Text(txStatusFilesProcessed), [Current, Total]);
 end;
 
-function TTranslationPTBR.GetOrganizeUsesWarning: string;
+function TTranslation.GetErrorRefreshLibraryPath(const Msg: string): string;
 begin
-  Result := 'Se as Uses contiverem comentários ou IFDEF, não serão organizadas.';
+  Result := Format(Text(txErrorRefreshLibraryPath), [Msg]);
 end;
 
-function TTranslationPTBR.GetUnitAddedToInterface(const UnitName: string): string;
+function TTranslation.GetErrorRefreshProject(const Msg: string): string;
 begin
-  Result := 'Unit ' + UnitName + ' adicionada às uses de interface.';
+  Result := Format(Text(txErrorRefreshProject), [Msg]);
 end;
 
-function TTranslationPTBR.GetUnitAddedToImplementation(const UnitName: string): string;
-begin
-  Result := 'Unit ' + UnitName + ' adicionada às uses de implementation.';
-end;
-
-
-
-function TTranslationPTBR.GetStatusReady: string;
-begin
-  Result := 'Pronto';
-end;
-
-function TTranslationPTBR.GetStatusPreparing: string;
-begin
-  Result := 'Preparando...';
-end;
-
-function TTranslationPTBR.GetStatusProcessing(const Current, Total: Integer): string;
-begin
-  Result := Format('%d/%d Processando...', [Current, Total]);
-end;
-
-function TTranslationPTBR.GetStatusFilesProcessed(const Current, Total: Integer): string;
-begin
-  Result := Format('%d/%d Arquivos processados...', [Current, Total]);
-end;
-
-function TTranslationPTBR.GetErrorRefreshLibraryPath(const Msg: string): string;
-begin
-  Result := 'Erro ao atualizar Library Path: ' + Msg;
-end;
-
-function TTranslationPTBR.GetErrorRefreshProject(const Msg: string): string;
-begin
-  Result := 'Erro ao atualizar projeto: ' + Msg;
-end;
-
-function TTranslationPTBR.GetSettingsTitle: string;
-begin
-  Result := 'Configurações';
-end;
-
-function TTranslationPTBR.GetSettingsGeneral: string;
-begin
-  Result := 'Geral';
-end;
-
-function TTranslationPTBR.GetSettingsShortcuts: string;
-begin
-  Result := 'Atalhos';
-end;
-
-function TTranslationPTBR.GetSettingsAutoImport: string;
-begin
-  Result := 'Importação Automática';
-end;
-
-function TTranslationPTBR.GetSettingsUnusedUses: string;
-begin
-  Result := 'Uses não utilizados';
-end;
-
-function TTranslationPTBR.GetSettingsLanguage: string;
-begin
-  Result := 'Idioma';
-end;
-
-function TTranslationPTBR.GetSettingsEnabled: string;
-begin
-  Result := 'Importar units automaticamente ao compilar com erro';
-end;
-
-function TTranslationPTBR.GetSettingsOpenConfigFile: string;
-begin
-  Result := 'Abrir arquivo de configurações';
-end;
-
-function TTranslationPTBR.GetSettingsAlwaysInterface: string;
-begin
-  Result := 'Sempre importar para a seção de interface';
-end;
-
-function TTranslationPTBR.GetSettingsSortByLevel: string;
-begin
-  Result := 'Classificar uses por nível (RTL > VCL > Third-party)';
-end;
-
-function TTranslationPTBR.GetSettingsSortByLevelHint: string;
-begin
-  Result := 'Classifique por nível: RTL, VCL, Third-party, Projeto';
-end;
-
-function TTranslationPTBR.GetSettingsSortAlphabetic: string;
-begin
-  Result := 'Classificar Uses por ordem alfabética';
-end;
-
-function TTranslationPTBR.GetSettingsBreakLine: string;
-begin
-  Result := 'Quebre a linha a cada nova entrada Uses';
-end;
-
-function TTranslationPTBR.GetSettingsBlankLineNamespace: string;
-begin
-  Result := 'Linha em branco entre namespaces';
-end;
-
-function TTranslationPTBR.GetSettingsBlankLineNamespaceHint: string;
-begin
-  Result := 'Classifique e quebre linha devem estar marcados para usar esta opção';
-end;
-
-function TTranslationPTBR.GetSettingsOrganizeAfterInsert: string;
-begin
-  Result := 'Organize os Uses após inserir uma nova unit no Uses';
-end;
-
-function TTranslationPTBR.GetSettingsGroupNonNamespace: string;
-begin
-  Result := 'Agrupar units sem namespace';
-end;
-
-function TTranslationPTBR.GetSettingsGroupNonNamespaceHint: string;
-begin
-  Result := 'Classifique e quebre linha devem estar marcados para usar esta opção';
-end;
-
-function TTranslationPTBR.GetSettingsDontBreakNonNamespace: string;
-begin
-  Result := 'Não quebre a linha para units sem namespace';
-end;
-
-function TTranslationPTBR.GetSettingsDontBreakNonNamespaceHint: string;
-begin
-  Result := 'Classifique e quebre linha devem estar marcados para usar esta opção';
-end;
-
-function TTranslationPTBR.GetSettingsBreakLineAt: string;
-begin
-  Result := 'Quebra de linha na posição';
-end;
-
-function TTranslationPTBR.GetSettingsSortHint: string;
-begin
-  Result := 'Organização das Uses';
-end;
-
-function TTranslationPTBR.GetSettingsCreateProjectConfig: string;
-begin
-  Result := 'Criar configuração para este projeto';
-end;
-
-function TTranslationPTBR.GetSettingsEnableHighlight: string;
-begin
-  Result := 'Habilitar destaque de units não utilizadas (underline no código)';
-end;
-
-function TTranslationPTBR.GetSettingsUnderlineMeaning: string;
-begin
-  Result := 'Significado das cores do sublinhado:';
-end;
-
-function TTranslationPTBR.GetSettingsImportNotUsed: string;
-begin
-  Result := 'Importação não utilizada';
-end;
-
-function TTranslationPTBR.GetSettingsDCUNoAccess: string;
-begin
-  Result := 'Unit não indexada: só existe o .dcu ou o fonte está fora'
-      + #10'do Library/Browsing Path. Não é possível verificar se é usada.';
-end;
-
-function TTranslationPTBR.GetSettingsDCPDistributed: string;
-begin
-  Result := 'Unit distribuída apenas via .dcp da IDE (ex: DockForm, DeskUtil)';
-end;
-
-function TTranslationPTBR.GetSettingsSave: string;
-begin
-  Result := 'Salvar';
-end;
-
-function TTranslationPTBR.GetSettingsCancel: string;
-begin
-  Result := 'Cancelar';
-end;
-
-function TTranslationPTBR.GetSettingsShortcutsDelphi: string;
-begin
-  Result := 'Atalhos (vale após salvar)';
-end;
-
-function TTranslationPTBR.GetSettingsNoProjectOpen: string;
-begin
-  Result := 'Abra (e salve) um projeto para criar a configuração dele.';
-end;
-
-function TTranslationPTBR.GetSettingsIgnoredUses: string;
-begin
-  Result := 'Units ignoradas (nunca marcadas como não utilizadas, separadas por vírgula):';
-end;
-
-function TTranslationPTBR.GetSettingsUnusedRules: string;
-begin
-  Result := 'Regras extras: texto no código = unit considerada usada (uma por linha, ex.: .ToJSONObject=DataSet.Serialize)';
-end;
-
-function TTranslationPTBR.GetRemoveUnusedSaveFirst: string;
-begin
-  Result := 'Salve o arquivo antes de remover as uses não utilizadas (a análise usa o arquivo salvo).';
-end;
-
-function TTranslationPTBR.GetRemoveUnusedDone(Count: Integer): string;
-begin
-  Result := IntToStr(Count) + ' unit(s) removida(s) do uses.';
-end;
-
-function TTranslationPTBR.GetRemoveUnusedConfirm(const Units: string): string;
-begin
-  Result := 'Remover estas units não utilizadas do uses?' + sLineBreak + sLineBreak + Units;
-end;
-
-function TTranslationPTBR.GetMenuRemoveUnusedUses: string;
-begin
-  Result := 'Remover uses não utilizadas';
-end;
-
-function TTranslationPTBR.GetSettingsVerboseLog: string;
-begin
-  Result := 'Log detalhado (diagnóstico)';
-end;
-
-function TTranslationPTBR.GetSettingsMaxResults: string;
-begin
-  Result := 'Máx. de resultados na busca:';
-end;
-
-function TTranslationPTBR.GetSettingsMatchAlgorithm: string;
-begin
-  Result := 'Algoritmo de busca por correspondência';
-end;
-
-function TTranslationPTBR.GetSettingsRememberChoices: string;
-begin
-  Result := 'Armazene opções para usar na importação automática (Ctrl + Shift + I)';
-end;
-
-function TTranslationPTBR.GetSettingsOrganizeUses: string;
-begin
-  Result := 'Organizar uses (Ctrl + Shift + U)';
-end;
-
-function TTranslationPTBR.GetFormSearchTitle: string;
-begin
-  Result := 'Pesquisar Units';
-end;
-
-function TTranslationPTBR.GetFormSearchOptions: string;
-begin
-  Result := 'Opções';
-end;
-
-function TTranslationPTBR.GetFormSearchResult: string;
-begin
-  Result := 'Resultado';
-end;
-
-function TTranslationPTBR.GetFormSearchSearch: string;
-begin
-  Result := 'Pesquisar';
-end;
-
-function TTranslationPTBR.GetFormSearchAddTo: string;
-begin
-  Result := 'Adicionar à:';
-end;
-
-function TTranslationPTBR.GetFormSearchInterface: string;
-begin
-  Result := '&Interface';
-end;
-
-function TTranslationPTBR.GetFormSearchImplementation: string;
-begin
-  Result := 'Im&plementation';
-end;
-
-function TTranslationPTBR.GetFormSearchAdd: string;
-begin
-  Result := '&Adicionar';
-end;
-
-function TTranslationPTBR.GetFormSearchSearchHint: string;
-begin
-  Result := 'Digite sua pesquisa...';
-end;
-
-function TTranslationPTBR.GetFormSearchRefresh: string;
-begin
-  Result := '&Atualizar';
-end;
-
-
-
-function TTranslationPTBR.GetFormSearchSearchLibraryPath: string;
-begin
-  Result := 'Procurar nas Units do Library Path';
-end;
-
-function TTranslationPTBR.GetFormSearchSearchProject: string;
-begin
-  Result := 'Pesquisar nas Units do Projeto';
-end;
-
-function TTranslationPTBR.GetFormSearchConfigure: string;
-begin
-  Result := 'Configurações';
-end;
-
-function TTranslationPTBR.GetFormSearchTooManyResults: string;
-begin
-  Result := 'Existem muitos resultados em sua pesquisa, não estou mostrando tudo. Digite uma busca maior.';
-end;
-
-function TTranslationPTBR.GetFormSearchTooManyResultsHint: string;
-begin
-  Result := 'Lembre-se que você pode criar buscas incrementais como: "string replace", ou procurar os argumentos separadamente.';
-end;
-
-function TTranslationPTBR.GetMenuTitle: string;
-begin
-  Result := 'RFindUnit';
-end;
-
-function TTranslationPTBR.GetMenuForceRegister: string;
-begin
-  Result := 'Forçar registro de atalhos';
-end;
-
-function TTranslationPTBR.GetMenuSearchUnit: string;
-begin
-  Result := 'Procurar Unit';
-end;
-
-function TTranslationPTBR.GetMenuOrganizeUses: string;
-begin
-  Result := 'Organizar Uses';
-end;
-
-function TTranslationPTBR.GetMenuUnusedUses: string;
-begin
-  Result := 'Uses não utilizadas';
-end;
-
-function TTranslationPTBR.GetMenuImportMissingUnits: string;
-begin
-  Result := 'Importar Units Faltantes';
-end;
-
-function TTranslationPTBR.GetAutoImportNoUnitsToImport: string;
-begin
-  Result := 'Não há uses disponíveis para importação.';
-end;
-
-{ TTranslationEN }
-
-function TTranslationEN.GetName: string;
-begin
-  Result := 'English';
-end;
-
-function TTranslationEN.GetUnusedUsesIndexing: string;
-begin
-  Result := 'Project indexing still in progress. Please wait a few seconds and try again.';
-end;
-
-function TTranslationEN.GetUnusedUsesAnalyzing: string;
-begin
-  Result := 'Analyzing unused units...';
-end;
-
-function TTranslationEN.GetUnusedUsesAllUsed: string;
-begin
-  Result := 'All units are being used.';
-end;
-
-function TTranslationEN.GetUnusedUsesUnused(const Units: string): string;
-begin
-  Result := 'Unused units: ' + Units;
-end;
-
-function TTranslationEN.GetUnusedUsesError(const Msg: string): string;
-begin
-  Result := 'Error analyzing units: ' + Msg;
-end;
-
-function TTranslationEN.GetUnusedUsesNotIndexed: string;
-begin
-  Result := 'The current file is not part of the indexed project or library. Open the correct project (or wait for indexing to finish) and try again.';
-end;
-
-function TTranslationEN.GetOrganizeUsesDone: string;
-begin
-  Result := 'Uses organized.';
-end;
-
-function TTranslationEN.GetOrganizeUsesWarning: string;
-begin
-  Result := 'If Uses contain comments or IFDEF, they will not be organized.';
-end;
-
-function TTranslationEN.GetUnitAddedToInterface(const UnitName: string): string;
-begin
-  Result := 'Unit ' + UnitName + ' added to interface uses.';
-end;
-
-function TTranslationEN.GetUnitAddedToImplementation(const UnitName: string): string;
-begin
-  Result := 'Unit ' + UnitName + ' added to implementation uses.';
-end;
-
-
-
-function TTranslationEN.GetStatusReady: string;
-begin
-  Result := 'Ready';
-end;
-
-function TTranslationEN.GetStatusPreparing: string;
-begin
-  Result := 'Preparing...';
-end;
-
-function TTranslationEN.GetStatusProcessing(const Current, Total: Integer): string;
-begin
-  Result := Format('%d/%d Processing...', [Current, Total]);
-end;
-
-function TTranslationEN.GetStatusFilesProcessed(const Current, Total: Integer): string;
-begin
-  Result := Format('%d/%d Files processed...', [Current, Total]);
-end;
-
-function TTranslationEN.GetErrorRefreshLibraryPath(const Msg: string): string;
-begin
-  Result := 'Error refreshing Library Path: ' + Msg;
-end;
-
-function TTranslationEN.GetErrorRefreshProject(const Msg: string): string;
-begin
-  Result := 'Error refreshing project: ' + Msg;
-end;
-
-function TTranslationEN.GetSettingsTitle: string;
-begin
-  Result := 'Settings';
-end;
-
-function TTranslationEN.GetSettingsGeneral: string;
-begin
-  Result := 'General';
-end;
-
-function TTranslationEN.GetSettingsShortcuts: string;
-begin
-  Result := 'Shortcuts';
-end;
-
-function TTranslationEN.GetSettingsAutoImport: string;
-begin
-  Result := 'Auto Import';
-end;
-
-function TTranslationEN.GetSettingsUnusedUses: string;
-begin
-  Result := 'Unused Uses';
-end;
-
-function TTranslationEN.GetSettingsLanguage: string;
-begin
-  Result := 'Language';
-end;
-
-function TTranslationEN.GetSettingsEnabled: string;
-begin
-  Result := 'Import units automatically when the build fails';
-end;
-
-function TTranslationEN.GetSettingsOpenConfigFile: string;
-begin
-  Result := 'Open configuration file';
-end;
-
-function TTranslationEN.GetSettingsAlwaysInterface: string;
-begin
-  Result := 'Always import to interface section';
-end;
-
-function TTranslationEN.GetSettingsSortByLevel: string;
-begin
-  Result := 'Sort uses by level (RTL > VCL > Third-party)';
-end;
-
-function TTranslationEN.GetSettingsSortByLevelHint: string;
-begin
-  Result := 'Sort by level: RTL, VCL, Third-party, Project';
-end;
-
-function TTranslationEN.GetSettingsSortAlphabetic: string;
-begin
-  Result := 'Sort uses alphabetically';
-end;
-
-function TTranslationEN.GetSettingsBreakLine: string;
-begin
-  Result := 'Break line at each new Uses entry';
-end;
-
-function TTranslationEN.GetSettingsBlankLineNamespace: string;
-begin
-  Result := 'Blank line between namespaces';
-end;
-
-function TTranslationEN.GetSettingsBlankLineNamespaceHint: string;
-begin
-  Result := 'Sort and Break line should be checked in order to use this option';
-end;
-
-function TTranslationEN.GetSettingsOrganizeAfterInsert: string;
-begin
-  Result := 'Organize Uses after inserting a new unit';
-end;
-
-function TTranslationEN.GetSettingsGroupNonNamespace: string;
-begin
-  Result := 'Group units without namespace';
-end;
-
-function TTranslationEN.GetSettingsGroupNonNamespaceHint: string;
-begin
-  Result := 'Sort and Break line should be checked in order to use this option';
-end;
-
-function TTranslationEN.GetSettingsDontBreakNonNamespace: string;
-begin
-  Result := 'Do not break line for units without namespace';
-end;
-
-function TTranslationEN.GetSettingsDontBreakNonNamespaceHint: string;
-begin
-  Result := 'Sort and Break line should be checked in order to use this option';
-end;
-
-function TTranslationEN.GetSettingsBreakLineAt: string;
-begin
-  Result := 'Break line at position';
-end;
-
-function TTranslationEN.GetSettingsSortHint: string;
-begin
-  Result := 'Uses Organization';
-end;
-
-function TTranslationEN.GetSettingsCreateProjectConfig: string;
-begin
-  Result := 'Create configuration for this project';
-end;
-
-function TTranslationEN.GetSettingsEnableHighlight: string;
-begin
-  Result := 'Enable unused units highlight (underline in code)';
-end;
-
-function TTranslationEN.GetSettingsUnderlineMeaning: string;
-begin
-  Result := 'Underline color meaning:';
-end;
-
-function TTranslationEN.GetSettingsImportNotUsed: string;
-begin
-  Result := 'Unused import';
-end;
-
-function TTranslationEN.GetSettingsDCUNoAccess: string;
-begin
-  Result := 'Unit not indexed: only the .dcu exists or the source is outside'
-      + #10'the Library/Browsing Path. Its use cannot be verified.';
-end;
-
-function TTranslationEN.GetSettingsDCPDistributed: string;
-begin
-  Result := 'Unit distributed only via IDE .dcp (e.g.: DockForm, DeskUtil)';
-end;
-
-function TTranslationEN.GetSettingsSave: string;
-begin
-  Result := 'Save';
-end;
-
-function TTranslationEN.GetSettingsCancel: string;
-begin
-  Result := 'Cancel';
-end;
-
-function TTranslationEN.GetSettingsShortcutsDelphi: string;
-begin
-  Result := 'Shortcuts (applied when saved)';
-end;
-
-function TTranslationEN.GetSettingsNoProjectOpen: string;
-begin
-  Result := 'Open (and save) a project to create its settings.';
-end;
-
-function TTranslationEN.GetSettingsIgnoredUses: string;
-begin
-  Result := 'Ignored units (never reported as unused, comma separated):';
-end;
-
-function TTranslationEN.GetSettingsUnusedRules: string;
-begin
-  Result := 'Extra rules: text in the code = unit counted as used (one per line, e.g. .ToJSONObject=DataSet.Serialize)';
-end;
-
-function TTranslationEN.GetRemoveUnusedSaveFirst: string;
-begin
-  Result := 'Save the file before removing unused uses (the analysis reads the saved file).';
-end;
-
-function TTranslationEN.GetRemoveUnusedDone(Count: Integer): string;
-begin
-  Result := IntToStr(Count) + ' unit(s) removed from the uses clause.';
-end;
-
-function TTranslationEN.GetRemoveUnusedConfirm(const Units: string): string;
-begin
-  Result := 'Remove these unused units from the uses clause?' + sLineBreak + sLineBreak + Units;
-end;
-
-function TTranslationEN.GetMenuRemoveUnusedUses: string;
-begin
-  Result := 'Remove Unused Uses';
-end;
-
-function TTranslationEN.GetSettingsVerboseLog: string;
-begin
-  Result := 'Verbose log (diagnostics)';
-end;
-
-function TTranslationEN.GetSettingsMaxResults: string;
-begin
-  Result := 'Max. search results:';
-end;
-
-function TTranslationEN.GetSettingsMatchAlgorithm: string;
-begin
-  Result := 'Match search algorithm';
-end;
-
-function TTranslationEN.GetSettingsRememberChoices: string;
-begin
-  Result := 'Remember choices for auto import (Ctrl + Shift + I)';
-end;
-
-function TTranslationEN.GetSettingsOrganizeUses: string;
-begin
-  Result := 'Organize uses (Ctrl + Shift + U)';
-end;
-
-function TTranslationEN.GetFormSearchTitle: string;
-begin
-  Result := 'Find Units';
-end;
-
-function TTranslationEN.GetFormSearchOptions: string;
-begin
-  Result := 'Options';
-end;
-
-function TTranslationEN.GetFormSearchResult: string;
-begin
-  Result := 'Result';
-end;
-
-function TTranslationEN.GetFormSearchSearch: string;
-begin
-  Result := 'Search';
-end;
-
-function TTranslationEN.GetFormSearchAddTo: string;
-begin
-  Result := 'Add to:';
-end;
-
-function TTranslationEN.GetFormSearchInterface: string;
-begin
-  Result := '&Interface';
-end;
-
-function TTranslationEN.GetFormSearchImplementation: string;
-begin
-  Result := 'Im&plementation';
-end;
-
-function TTranslationEN.GetFormSearchAdd: string;
-begin
-  Result := '&Add';
-end;
-
-function TTranslationEN.GetFormSearchSearchHint: string;
-begin
-  Result := 'Type your search...';
-end;
-
-function TTranslationEN.GetFormSearchRefresh: string;
-begin
-  Result := '&Refresh';
-end;
-
-
-
-function TTranslationEN.GetFormSearchSearchLibraryPath: string;
-begin
-  Result := 'Search Library Path units';
-end;
-
-function TTranslationEN.GetFormSearchSearchProject: string;
-begin
-  Result := 'Search Project units';
-end;
-
-function TTranslationEN.GetFormSearchConfigure: string;
-begin
-  Result := 'Settings';
-end;
-
-function TTranslationEN.GetFormSearchTooManyResults: string;
-begin
-  Result := 'There are too many results, not showing everything. Type a bigger search.';
-end;
-
-function TTranslationEN.GetFormSearchTooManyResultsHint: string;
-begin
-  Result := 'Remember you can create incremental searches like: "string replace", or search for arguments separately.';
-end;
-
-function TTranslationEN.GetMenuTitle: string;
-begin
-  Result := 'RFindUnit';
-end;
-
-function TTranslationEN.GetMenuForceRegister: string;
-begin
-  Result := 'Force register shortcuts';
-end;
-
-function TTranslationEN.GetMenuSearchUnit: string;
-begin
-  Result := 'Find Unit';
-end;
-
-function TTranslationEN.GetMenuOrganizeUses: string;
-begin
-  Result := 'Organize Uses';
-end;
-
-function TTranslationEN.GetMenuUnusedUses: string;
-begin
-  Result := 'Unused Uses';
-end;
-
-function TTranslationEN.GetMenuImportMissingUnits: string;
-begin
-  Result := 'Import Missing Units';
-end;
-
-function TTranslationEN.GetAutoImportNoUnitsToImport: string;
-begin
-  Result := 'No uses available for auto-importation.';
-end;
-
+function TTranslation.GetSettingsTitle: string; begin Result := Text(txSettingsTitle); end;
+function TTranslation.GetSettingsGeneral: string; begin Result := Text(txSettingsGeneral); end;
+function TTranslation.GetSettingsShortcuts: string; begin Result := Text(txSettingsShortcuts); end;
+function TTranslation.GetSettingsAutoImport: string; begin Result := Text(txSettingsAutoImport); end;
+function TTranslation.GetSettingsUnusedUses: string; begin Result := Text(txSettingsUnusedUses); end;
+function TTranslation.GetSettingsLanguage: string; begin Result := Text(txSettingsLanguage); end;
+function TTranslation.GetSettingsEnabled: string; begin Result := Text(txSettingsEnabled); end;
+function TTranslation.GetSettingsOpenConfigFile: string; begin Result := Text(txSettingsOpenConfigFile); end;
+function TTranslation.GetSettingsAlwaysInterface: string; begin Result := Text(txSettingsAlwaysInterface); end;
+function TTranslation.GetSettingsSortByLevel: string; begin Result := Text(txSettingsSortByLevel); end;
+function TTranslation.GetSettingsSortByLevelHint: string; begin Result := Text(txSettingsSortByLevelHint); end;
+function TTranslation.GetSettingsSortAlphabetic: string; begin Result := Text(txSettingsSortAlphabetic); end;
+function TTranslation.GetSettingsBreakLine: string; begin Result := Text(txSettingsBreakLine); end;
+function TTranslation.GetSettingsBlankLineNamespace: string; begin Result := Text(txSettingsBlankLineNamespace); end;
+function TTranslation.GetSettingsBlankLineNamespaceHint: string; begin Result := Text(txSettingsBlankLineNamespaceHint); end;
+function TTranslation.GetSettingsOrganizeAfterInsert: string; begin Result := Text(txSettingsOrganizeAfterInsert); end;
+function TTranslation.GetSettingsGroupNonNamespace: string; begin Result := Text(txSettingsGroupNonNamespace); end;
+function TTranslation.GetSettingsGroupNonNamespaceHint: string; begin Result := Text(txSettingsGroupNonNamespaceHint); end;
+function TTranslation.GetSettingsDontBreakNonNamespace: string; begin Result := Text(txSettingsDontBreakNonNamespace); end;
+function TTranslation.GetSettingsDontBreakNonNamespaceHint: string; begin Result := Text(txSettingsDontBreakNonNamespaceHint); end;
+function TTranslation.GetSettingsBreakLineAt: string; begin Result := Text(txSettingsBreakLineAt); end;
+function TTranslation.GetSettingsSortHint: string; begin Result := Text(txSettingsSortHint); end;
+function TTranslation.GetSettingsCreateProjectConfig: string; begin Result := Text(txSettingsCreateProjectConfig); end;
+function TTranslation.GetSettingsEnableHighlight: string; begin Result := Text(txSettingsEnableHighlight); end;
+function TTranslation.GetSettingsUnderlineMeaning: string; begin Result := Text(txSettingsUnderlineMeaning); end;
+function TTranslation.GetSettingsImportNotUsed: string; begin Result := Text(txSettingsImportNotUsed); end;
+function TTranslation.GetSettingsDCUNoAccess: string; begin Result := Text(txSettingsDCUNoAccess); end;
+function TTranslation.GetSettingsDCPDistributed: string; begin Result := Text(txSettingsDCPDistributed); end;
+function TTranslation.GetSettingsSave: string; begin Result := Text(txSettingsSave); end;
+function TTranslation.GetSettingsCancel: string; begin Result := Text(txSettingsCancel); end;
+function TTranslation.GetSettingsShortcutsDelphi: string; begin Result := Text(txSettingsShortcutsDelphi); end;
+function TTranslation.GetSettingsNoProjectOpen: string; begin Result := Text(txSettingsNoProjectOpen); end;
+function TTranslation.GetSettingsIgnoredUses: string; begin Result := Text(txSettingsIgnoredUses); end;
+function TTranslation.GetSettingsUnusedRules: string; begin Result := Text(txSettingsUnusedRules); end;
+function TTranslation.GetRemoveUnusedSaveFirst: string; begin Result := Text(txRemoveUnusedSaveFirst); end;
+function TTranslation.GetRemoveUnusedDone(Count: Integer): string;
+begin
+  Result := Format(Text(txRemoveUnusedDone), [Count]);
+end;
+
+function TTranslation.GetRemoveUnusedConfirm(const Units: string): string;
+begin
+  Result := Format(Text(txRemoveUnusedConfirm), [Units]);
+end;
+
+function TTranslation.GetMenuRemoveUnusedUses: string; begin Result := Text(txMenuRemoveUnusedUses); end;
+function TTranslation.GetSettingsVerboseLog: string; begin Result := Text(txSettingsVerboseLog); end;
+function TTranslation.GetSettingsMaxResults: string; begin Result := Text(txSettingsMaxResults); end;
+function TTranslation.GetSettingsMatchAlgorithm: string; begin Result := Text(txSettingsMatchAlgorithm); end;
+function TTranslation.GetSettingsRememberChoices: string; begin Result := Text(txSettingsRememberChoices); end;
+function TTranslation.GetSettingsOrganizeUses: string; begin Result := Text(txSettingsOrganizeUses); end;
+function TTranslation.GetFormSearchTitle: string; begin Result := Text(txFormSearchTitle); end;
+function TTranslation.GetFormSearchOptions: string; begin Result := Text(txFormSearchOptions); end;
+function TTranslation.GetFormSearchResult: string; begin Result := Text(txFormSearchResult); end;
+function TTranslation.GetFormSearchSearch: string; begin Result := Text(txFormSearchSearch); end;
+function TTranslation.GetFormSearchAddTo: string; begin Result := Text(txFormSearchAddTo); end;
+function TTranslation.GetFormSearchInterface: string; begin Result := Text(txFormSearchInterface); end;
+function TTranslation.GetFormSearchImplementation: string; begin Result := Text(txFormSearchImplementation); end;
+function TTranslation.GetFormSearchAdd: string; begin Result := Text(txFormSearchAdd); end;
+function TTranslation.GetFormSearchSearchHint: string; begin Result := Text(txFormSearchSearchHint); end;
+function TTranslation.GetFormSearchRefresh: string; begin Result := Text(txFormSearchRefresh); end;
+function TTranslation.GetFormSearchSearchLibraryPath: string; begin Result := Text(txFormSearchSearchLibraryPath); end;
+function TTranslation.GetFormSearchSearchProject: string; begin Result := Text(txFormSearchSearchProject); end;
+function TTranslation.GetFormSearchConfigure: string; begin Result := Text(txFormSearchConfigure); end;
+function TTranslation.GetFormSearchTooManyResults: string; begin Result := Text(txFormSearchTooManyResults); end;
+function TTranslation.GetFormSearchTooManyResultsHint: string; begin Result := Text(txFormSearchTooManyResultsHint); end;
+function TTranslation.GetAutoImportNoUnitsToImport: string; begin Result := Text(txAutoImportNoUnitsToImport); end;
+function TTranslation.GetMenuTitle: string; begin Result := Text(txMenuTitle); end;
+function TTranslation.GetMenuForceRegister: string; begin Result := Text(txMenuForceRegister); end;
+function TTranslation.GetMenuSearchUnit: string; begin Result := Text(txMenuSearchUnit); end;
+function TTranslation.GetMenuOrganizeUses: string; begin Result := Text(txMenuOrganizeUses); end;
+function TTranslation.GetMenuUnusedUses: string; begin Result := Text(txMenuUnusedUses); end;
+function TTranslation.GetMenuImportMissingUnits: string; begin Result := Text(txMenuImportMissingUnits); end;
 initialization
 
 finalization
