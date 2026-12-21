@@ -16,7 +16,8 @@ type
     DelphiRio,
     DelphiSydney,
     DelphiAlexandria,
-    DelphiAthens);
+    DelphiAthens,
+    DelphiFlorence);
 
   TDelphiInstallationCheck = class(TObject)
   public
@@ -40,7 +41,8 @@ const
     'RAD Studio 10.3 Rio',
     'RAD Studio 10.4 Sydney',
     'RAD Studio 11.0 Alexandria',
-    'RAD Studio 12.0 Athens'
+    'RAD Studio 12 Athens',
+    'RAD Studio 13 Florence'
     );
 
   TDelphiRegPaths: array [TDelphiVersions] of string = (
@@ -50,20 +52,12 @@ const
     '\Software\Embarcadero\BDS\20.0',
     '\Software\Embarcadero\BDS\21.0',
     '\Software\Embarcadero\BDS\22.0',
-    '\Software\Embarcadero\BDS\23.0'
+    '\Software\Embarcadero\BDS\23.0',
+    '\Software\Embarcadero\BDS\37.0'
     );
 
-  TDelphiPackages: array [TDelphiVersions] of string = (
-    'DelphiBerlin\',
-    'DelphiSeattle\',
-    'DelphiTokyo\',
-    'DelphiRio\',
-    'DelphiSydney\',
-    'DelphiAlexandria\',
-    'DelphiAthens\'
-  );
-
-  DPK_FILENAME = 'RFindUnit.dpk';
+  // One package project for every Delphi version (Packages\Delphi).
+  DPK_FILENAME = 'Delphi\RFindUnit.dproj';
 
 function RegKeyExists(const RegPath: string; const RootKey: HKEY): Boolean;
 var
@@ -120,7 +114,7 @@ end;
 { TFrmSelDelphiVer }
 class function TDelphiInstallationCheck.GetDelphiDpkFromVersion(Version: TDelphiVersions): string;
 begin
-  Result := TDelphiPackages[Version] + DPK_FILENAME;
+  Result := DPK_FILENAME;
 end;
 
 class function TDelphiInstallationCheck.GetDelphiNameByVersion(Version: TDelphiVersions): string;
@@ -137,11 +131,10 @@ class function TDelphiInstallationCheck.GetDelphiVersionByName(DelphiName: strin
 var
   DelphiComp: TDelphiVersions;
 begin
+  Result := High(TDelphiVersions);
   for DelphiComp := Low(TDelphiVersions) to High(TDelphiVersions) do
-    if TDelphiVersionsNames[TDelphiVersions(DelphiComp)] = DelphiName then
-    begin
-      Result := TDelphiVersions(DelphiComp);
-    end;
+    if TDelphiVersionsNames[DelphiComp] = DelphiName then
+      Exit(DelphiComp);
 end;
 
 class procedure TDelphiInstallationCheck.LoadInstalledVersions(ImageList: TImageList; ListView: TListView);

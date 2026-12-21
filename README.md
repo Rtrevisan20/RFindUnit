@@ -145,6 +145,8 @@ git clone https://github.com/Rtrevisan20/RFindUnit.git
 1. Abra `Packages/Delphi/RFindUnit.dproj` no Delphi
 2. Clique com o botão direito no projeto → **Install**
 
+Ou use o instalador: compile `Installer/Installer.dproj`, feche o Delphi e execute o `Installer.exe`. Ele compila o pacote com o `msbuild` da versão escolhida (10.1 Berlin até 13 Florence), copia o BPL para `%PUBLIC%\Documents\RAD Studio\RFindUnit\<versão>\bpl` e o registra em *Known Packages*.
+
 ### Lazarus
 
 **Requisito:** Lazarus 3.x ou superior com FPC 3.2.2 (testado no Lazarus 4.x, Windows)

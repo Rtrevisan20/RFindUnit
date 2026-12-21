@@ -36,3 +36,6 @@ Log.txt
 Log_prev_*.txt
 Packages/Lazarus/modular/Compiled/
 **/backup/
+
+# Instalador: binario gerado (compile Installer\\Installer.dproj)
+Installer/Installer.exe

@@ -1,13 +1,13 @@
 {
-   "browsing_pathes":[
+   "search_pathes":[
       {
-         "pathes":"ideInteraction\\implementations;Interfaces;Source",
+         "pathes":"src\\Model;src\\View;src\\Controller;src\\Utils",
          "platforms":"Win32"
       }
    ],
-   "search_pathes":[
+   "browsing_pathes":[
       {
-         "pathes":"ideInteraction\\implementations;Interfaces;Source",
+         "pathes":"src\\Model;src\\View;src\\Controller;src\\Utils",
          "platforms":"Win32"
       }
    ],
@@ -16,31 +16,15 @@
          "folder":"."
       },
       {
-         "folder":"ideInteraction",
+         "folder":"src",
          "recursive":true
       },
       {
-         "folder":"Installer",
-         "recursive":true
-      },
-      {
-         "folder":"Interfaces",
-         "recursive":true
-      },
-      {
-         "folder":"Packages",
+         "folder":"Packages\\Delphi",
          "recursive":true
       },
       {
          "folder":"Resources",
-         "recursive":true
-      },
-      {
-         "folder":"Source",
-         "recursive":true
-      },
-      {
-         "folder":"Test",
          "recursive":true
       },
       {
@@ -50,16 +34,8 @@
    ],
    "projects":[
       {
-         "project":"Packages\\DelphiSeattle\\RFindUnit.dproj",
-         "compiler":30
-      },
-      {
-         "project":"Packages\\DelphiBerlin\\RFindUnit.dproj",
-         "compiler":31
-      },
-      {
          "project":"Packages\\Delphi\\RFindUnit.dproj",
-         "compiler":32
+         "compiler":31
       }
    ]
 }
