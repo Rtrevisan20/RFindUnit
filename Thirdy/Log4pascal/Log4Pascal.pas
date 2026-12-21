@@ -76,7 +76,14 @@ uses
   {$IFNDEF FPC}
   Forms,
   {$ENDIF}
+  SyncObjs,
   SysUtils;
+
+var
+  // The plugin logs from the indexing threads and from the IDE thread at the
+  // same time: without a lock two Append calls opened the file together and
+  // the second failed with "Access denied" (seen in the Lazarus Ctrl+Shift+A).
+  GLogLock: SyncObjs.TCriticalSection;
 
 const
   FORMAT_LOG = '%s %s';
@@ -312,19 +319,31 @@ begin
   if FQuietMode then
     Exit;
 
-  Self.Initialize;
+  GLogLock.Acquire;
   try
-    if FIsInit then
-      Writeln(FOutFile, Format('%s [%s]', [Msg, FormatDateTime(FORMAT_DATETIME_DEFAULT, Now)]));
+    try
+      Self.Initialize;
+      try
+        if FIsInit then
+          Writeln(FOutFile, Format('%s [%s]', [Msg, FormatDateTime(FORMAT_DATETIME_DEFAULT, Now)]));
+      finally
+        Self.Finalize;
+      end;
+    except
+      // A log line must never break the operation being logged.
+      FIsInit := False;
+    end;
   finally
-    Self.Finalize;
+    GLogLock.Release;
   end;
 end;
 
 initialization
+  GLogLock := SyncObjs.TCriticalSection.Create;
   Logger := TLogger.Create('Log.txt');
 
 finalization
   Logger.Free;
+  GLogLock.Free;
 
 end.
