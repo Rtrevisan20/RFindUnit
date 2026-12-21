@@ -72,6 +72,9 @@ type
     btnCreateProjectConfiguration: TButton;
     tsUnusedUses: TTabSheet;
     mmoIgnoreUses: TMemo;
+    lblUnusedRules: TLabel;
+    mmoUnusedRules: TMemo;
+    lblIgnoredUses: TLabel;
     chbDontBreakLineForNonNameSpaceUnits: TCheckBox;
     chkSortUsesByLevel: TCheckBox;
     shpUnused: TShape;
@@ -157,6 +160,7 @@ begin
     FSettings.BreakUsesLineAtPosition := BreakAt;
   FSettings.GroupNonNamespaceUnits := chbGroupNonNameSpaceUnits.Checked;
   FSettings.IgnoreUsesUnused := mmoIgnoreUses.Lines.CommaText;
+  FSettings.UnusedRules := mmoUnusedRules.Lines.Text;
   FSettings.EnableUnusedUsesHighlight := chbEnableHighlight.Checked;
   FSettings.BreakLineForNonDomainUses := not chbDontBreakLineForNonNameSpaceUnits.Checked;
   FSettings.Language := cbbLanguage.ItemIndex;
@@ -224,6 +228,7 @@ begin
   chbOrganizeUsesAfterInsertingNewUsesUnit.Checked := FSettings.OrganizeUsesAfterAddingNewUsesUnit;
   chbGroupNonNameSpaceUnits.Checked := FSettings.GroupNonNamespaceUnits;
   mmoIgnoreUses.Lines.CommaText := FSettings.IgnoreUsesUnused;
+  mmoUnusedRules.Lines.Text := FSettings.UnusedRules;
   chbEnableHighlight.Checked := FSettings.EnableUnusedUsesHighlight;
   chbDontBreakLineForNonNameSpaceUnits.Checked := not FSettings.BreakLineForNonDomainUses;
   cbbLanguage.ItemIndex := FSettings.Language;
@@ -300,6 +305,8 @@ begin
   chkMemorize.Caption := Translation.GetSettingsRememberChoices;
   chkOrganizeUses.Caption := Translation.GetSettingsOrganizeUses;
   btnSave.Caption := Translation.GetSettingsSave;
+  lblUnusedRules.Caption := Translation.GetSettingsUnusedRules;
+  lblIgnoredUses.Caption := Translation.GetSettingsIgnoredUses;
   chkVerboseLog.Caption := Translation.GetSettingsVerboseLog;
   lblMaxResults.Caption := Translation.GetSettingsMaxResults;
   btnCancel.Caption := Translation.GetSettingsCancel;

@@ -71,6 +71,9 @@ type
     // Names of the units really unused (orange), never the grey/yellow
     // "cannot verify" ones.
     procedure GetRealUnusedNames(List: TStrings);
+    // Extra rules from the settings ("text=Unit"): text in the code marks
+    // the unit as used.
+    procedure ApplyUserRules(const UpperText: string);
     function HasUnusedUses: Boolean;
     // False when the file could not be analysed (indexing not ready, file
     // not found, parse error): the empty result must not be read as
@@ -446,6 +449,32 @@ begin
   for Value in FUnusedUses.Values do
     if Value.UnusedType = uetUnused then
       Result := Result + Value.Name + ',';
+end;
+
+procedure TUnsedUsesProcessor.ApplyUserRules(const UpperText: string);
+var
+  Rules: TStringList;
+  I: Integer;
+  Key, UnitValue: string;
+begin
+  Rules := TStringList.Create;
+  try
+    Rules.Text := GlobalSettings.UnusedRules;
+    for I := 0 to Rules.Count - 1 do
+    begin
+      Key := Trim(Rules.Names[I]);
+      UnitValue := Trim(Rules.ValueFromIndex[I]);
+      if (Key = '') or (UnitValue = '') then
+        Continue;
+      if Pos(UpperCase(Key), UpperText) > 0 then
+      begin
+        Logger.Debug('FallbackImplicit: added %s via user rule %s', [UnitValue, Key]);
+        FImplicitUsedUnits.AddOrSetValue(UpperCase(UnitValue), UnitValue);
+      end;
+    end;
+  finally
+    Rules.Free;
+  end;
 end;
 
 procedure TUnsedUsesProcessor.GetRealUnusedNames(List: TStrings);
@@ -935,10 +964,12 @@ begin
 
   UpperText := UpperCase(FullText);
 
+  ApplyUserRules(UpperText);
+
   if (Pos('.TOJSONARRAY', UpperText) > 0) or (Pos('.TOJSONOBJECT', UpperText) > 0) then
   begin
     Logger.Debug('FallbackImplicit: added DataSet.Serialize via .ToJSONObject/Array');
-    FImplicitUsedUnits.Add('DATASET.SERIALIZE', 'DataSet.Serialize');
+    FImplicitUsedUnits.AddOrSetValue('DATASET.SERIALIZE', 'DataSet.Serialize');
   end;
 
   if Pos('PARAMBYNAME', UpperText) > 0 then
@@ -948,7 +979,7 @@ begin
        (Pos('.ASLARGEINT', UpperText) > 0) then
     begin
       Logger.Debug('FallbackImplicit: added FireDAC.Stan.Param via ParamByName+AsXxx');
-      FImplicitUsedUnits.Add('FIREDAC.STAN.PARAM', 'FireDAC.Stan.Param');
+      FImplicitUsedUnits.AddOrSetValue('FIREDAC.STAN.PARAM', 'FireDAC.Stan.Param');
     end;
   end;
 
@@ -970,7 +1001,7 @@ begin
         if not FImplicitUsedUnits.ContainsKey(UpperCase(DriverUnit)) then
         begin
           Logger.Debug('FallbackImplicit: added %s via %s driver def', [DriverUnit, UnitNameEx]);
-          FImplicitUsedUnits.Add(UpperCase(DriverUnit), DriverUnit);
+          FImplicitUsedUnits.AddOrSetValue(UpperCase(DriverUnit), DriverUnit);
         end;
       end;
     end;
@@ -992,20 +1023,20 @@ begin
     if not FImplicitUsedUnits.ContainsKey('SYSTEM.ACTIONS') then
     begin
       Logger.Debug('FallbackImplicit: added System.Actions via form resource');
-      FImplicitUsedUnits.Add('SYSTEM.ACTIONS', 'System.Actions');
+      FImplicitUsedUnits.AddOrSetValue('SYSTEM.ACTIONS', 'System.Actions');
     end;
 
     if IsFMX and not FImplicitUsedUnits.ContainsKey('FMX.CONTROLS.PRESENTATION') then
     begin
       Logger.Debug('FallbackImplicit: added FMX.Controls.Presentation via fmx presentation layer');
-      FImplicitUsedUnits.Add('FMX.CONTROLS.PRESENTATION', 'FMX.Controls.Presentation');
+      FImplicitUsedUnits.AddOrSetValue('FMX.CONTROLS.PRESENTATION', 'FMX.Controls.Presentation');
     end;
 
     for UsePair in FUses do
       if (not FImplicitUsedUnits.ContainsKey(UsePair.Key)) and IsFormInfraUnit(UsePair.Key) then
       begin
         Logger.Debug('FallbackImplicit: added %s via form infra namespace', [UsePair.Value.Name]);
-        FImplicitUsedUnits.Add(UsePair.Key, UsePair.Value.Name);
+        FImplicitUsedUnits.AddOrSetValue(UsePair.Key, UsePair.Value.Name);
       end;
   end;
 end;

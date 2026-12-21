@@ -376,11 +376,34 @@ object frmSettings: TfrmSettings
     object tsUnusedUses: TTabSheet
       Caption = 'Uses n'#227'o utilizados'
       ImageIndex = 2
+      object lblUnusedRules: TLabel
+        Left = 4
+        Top = 4
+        Width = 600
+        Height = 13
+        Caption = 'Regras extras'
+      end
+      object mmoUnusedRules: TMemo
+        Left = 0
+        Top = 20
+        Width = 683
+        Height = 140
+        Anchors = [akLeft, akTop, akRight]
+        ScrollBars = ssBoth
+        TabOrder = 1
+      end
+      object lblIgnoredUses: TLabel
+        Left = 4
+        Top = 168
+        Width = 600
+        Height = 13
+        Caption = 'Units ignoradas'
+      end
       object mmoIgnoreUses: TMemo
         Left = 0
-        Top = 43
+        Top = 186
         Width = 683
-        Height = 366
+        Height = 223
         Align = alBottom
         Lines.Strings = (
           'mmoIgnoreUses')

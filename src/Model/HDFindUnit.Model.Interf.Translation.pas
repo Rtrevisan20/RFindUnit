@@ -60,6 +60,8 @@ type
     function GetSettingsDCPDistributed: string;
     function GetSettingsSave: string;
     function GetSettingsCancel: string;
+    function GetSettingsIgnoredUses: string;
+    function GetSettingsUnusedRules: string;
     function GetRemoveUnusedSaveFirst: string;
     function GetRemoveUnusedDone(Count: Integer): string;
     function GetRemoveUnusedConfirm(const Units: string): string;

@@ -70,6 +70,8 @@ type
 function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetSettingsSave: string; virtual; abstract;
     function GetSettingsCancel: string; virtual; abstract;
+    function GetSettingsIgnoredUses: string; virtual; abstract;
+    function GetSettingsUnusedRules: string; virtual; abstract;
     function GetRemoveUnusedSaveFirst: string; virtual; abstract;
     function GetRemoveUnusedDone(Count: Integer): string; virtual; abstract;
     function GetRemoveUnusedConfirm(const Units: string): string; virtual; abstract;
@@ -162,6 +164,8 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetSettingsDCPDistributed: string; override;
     function GetSettingsSave: string; override;
     function GetSettingsCancel: string; override;
+    function GetSettingsIgnoredUses: string; override;
+    function GetSettingsUnusedRules: string; override;
     function GetRemoveUnusedSaveFirst: string; override;
     function GetRemoveUnusedDone(Count: Integer): string; override;
     function GetRemoveUnusedConfirm(const Units: string): string; override;
@@ -254,6 +258,8 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetSettingsDCPDistributed: string; override;
     function GetSettingsSave: string; override;
     function GetSettingsCancel: string; override;
+    function GetSettingsIgnoredUses: string; override;
+    function GetSettingsUnusedRules: string; override;
     function GetRemoveUnusedSaveFirst: string; override;
     function GetRemoveUnusedDone(Count: Integer): string; override;
     function GetRemoveUnusedConfirm(const Units: string): string; override;
@@ -548,6 +554,16 @@ end;
 function TTranslationPTBR.GetSettingsCancel: string;
 begin
   Result := 'Cancelar';
+end;
+
+function TTranslationPTBR.GetSettingsIgnoredUses: string;
+begin
+  Result := 'Units ignoradas (nunca marcadas como não utilizadas, separadas por vírgula):';
+end;
+
+function TTranslationPTBR.GetSettingsUnusedRules: string;
+begin
+  Result := 'Regras extras: texto no código = unit considerada usada (uma por linha, ex.: .ToJSONObject=DataSet.Serialize)';
 end;
 
 function TTranslationPTBR.GetRemoveUnusedSaveFirst: string;
@@ -945,6 +961,16 @@ end;
 function TTranslationEN.GetSettingsCancel: string;
 begin
   Result := 'Cancel';
+end;
+
+function TTranslationEN.GetSettingsIgnoredUses: string;
+begin
+  Result := 'Ignored units (never reported as unused, comma separated):';
+end;
+
+function TTranslationEN.GetSettingsUnusedRules: string;
+begin
+  Result := 'Extra rules: text in the code = unit counted as used (one per line, e.g. .ToJSONObject=DataSet.Serialize)';
 end;
 
 function TTranslationEN.GetRemoveUnusedSaveFirst: string;

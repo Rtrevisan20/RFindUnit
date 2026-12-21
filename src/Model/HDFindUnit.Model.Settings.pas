@@ -29,6 +29,7 @@ type
     EnableUnusedUsesHighlight       : Boolean;
     BreakLineForNonDomainUses       : Boolean;
     Language                        : Integer;
+    UnusedRules                     : string; // "text=Unit" lines
     VerboseLog : Boolean;
     MaxResults : Integer;
   end;
@@ -57,6 +58,7 @@ type
     function  GetEnableUnusedUsesHighlight          : Boolean;
     function  GetBreakLineForNonDomainUses          : Boolean;
     function  GetLanguage                           : Integer;
+    function  GetUnusedRules: string;
     function  GetVerboseLog: Boolean;
     function  GetMaxResults: Integer;
     procedure SetAutoImportEnabled                  (const Value: Boolean);
@@ -80,6 +82,7 @@ type
     procedure SetEnableUnusedUsesHighlight          (const Value: Boolean);
     procedure SetBreakLineForNonDomainUses          (const Value: Boolean);
     procedure SetLanguage                           (const Value: Integer);
+    procedure SetUnusedRules(const Value: string);
     procedure SetVerboseLog(const Value: Boolean);
     procedure SetMaxResults(const Value: Integer);
   public
@@ -107,6 +110,9 @@ type
     property OrganizeUsesAfterAddingNewUsesUnit : Boolean read GetOrganizeUsesAfterAddingNewUsesUnit  write SetOrganizeUsesAfterAddingNewUsesUnit;
     property EnableUnusedUsesHighlight          : Boolean read GetEnableUnusedUsesHighlight           write SetEnableUnusedUsesHighlight;
     property Language                           : Integer read GetLanguage                            write SetLanguage;
+    // Unused Uses extra rules, one "text=Unit" per line: when the text is in
+    // the code, the unit counts as used.
+    property UnusedRules: string read GetUnusedRules write SetUnusedRules;
     property VerboseLog: Boolean read GetVerboseLog write SetVerboseLog;
     property MaxResults: Integer read GetMaxResults write SetMaxResults;
     class function GetCacheSettings: TCacheSettings;
@@ -160,6 +166,7 @@ const
   CONF_MAX_RESULTS = 'MAX_RESULTS';
   RECENT_UNITS_SECTION = {$IFDEF FPC}'RECENTUNITS_LAZARUS'{$ELSE}'RECENTUNITS'{$ENDIF};
   RECENT_UNITS_MAX = 300;
+  UNUSED_RULES_SECTION = 'UNUSEDRULES';
 
 var
   GRecentUnits: TStringList = nil; // UNITNAME=count, loaded on first use
@@ -251,6 +258,7 @@ begin
     Result.EnableUnusedUsesHighlight        := Settings.EnableUnusedUsesHighlight;
     Result.BreakLineForNonDomainUses        := Settings.BreakLineForNonDomainUses;
     Result.Language                         := Settings.Language;
+    Result.UnusedRules := Settings.UnusedRules;
     Result.VerboseLog := Settings.VerboseLog;
     Result.MaxResults := Settings.MaxResults;
   finally
@@ -531,6 +539,44 @@ procedure TSettings.SetVerboseLog(const Value: Boolean);
 begin
   FIni.WriteBool(SETTINGS_SECTION, CONF_VERBOSE_LOG, Value);
   FIni.UpdateFile;
+end;
+
+function TSettings.GetUnusedRules: string;
+var
+  List: TStringList;
+begin
+  List := TStringList.Create;
+  try
+    FIni.ReadSectionValues(UNUSED_RULES_SECTION, List);
+    Result := List.Text;
+  finally
+    List.Free;
+  end;
+end;
+
+procedure TSettings.SetUnusedRules(const Value: string);
+var
+  List: TStringList;
+  I: Integer;
+  Key, Unit_: string;
+begin
+  List := TStringList.Create;
+  try
+    List.Text := Value;
+    FIni.EraseSection(UNUSED_RULES_SECTION);
+    for I := 0 to List.Count - 1 do
+    begin
+      if Pos('=', List[I]) < 2 then
+        Continue;
+      Key := Trim(Copy(List[I], 1, Pos('=', List[I]) - 1));
+      Unit_ := Trim(Copy(List[I], Pos('=', List[I]) + 1, MaxInt));
+      if (Key <> '') and (Unit_ <> '') then
+        FIni.WriteString(UNUSED_RULES_SECTION, Key, Unit_);
+    end;
+    FIni.UpdateFile;
+  finally
+    List.Free;
+  end;
 end;
 
 procedure TSettings.SetLanguage(const Value: Integer);
