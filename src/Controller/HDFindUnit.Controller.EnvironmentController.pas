@@ -94,6 +94,7 @@ type
 
     function GetFullMatch(const SearchString: string): TStringList;
     function GetElementMatches(const ElementName: string): TStringList;
+    function ResolveUniqueUnit(const Identifier: string): string;
 
     function IsProjectsUnitReady: Boolean;
     function IsLibraryPathsUnitReady: Boolean;
@@ -205,6 +206,7 @@ end;
 constructor TEnvironmentController.Create;
 begin
   FAutoImport := TAutoImport.Create(FindUnitDir + AUTO_IMPORT_FILE);
+  FAutoImport.Resolver := ResolveUniqueUnit;
   FAutoImport.Load;
   LoadLibraryPath;
   LoadProjectPath;
@@ -436,6 +438,39 @@ begin
   finally
     LibraryUnits.Free;
     ProjectUnits.Free;
+  end;
+end;
+
+function TEnvironmentController.ResolveUniqueUnit(const Identifier: string): string;
+var
+  Matches: TStringList;
+  Match: string;
+  UnitNameEx: string;
+  ClassNameEx: string;
+  I: Integer;
+begin
+  Result := '';
+  Matches := GetElementMatches(Identifier);
+  try
+    for I := 0 to Matches.Count - 1 do
+    begin
+      Match := Matches[I];
+      HDFindUnit.Utils.GetUnitFromSearchSelection(Match, UnitNameEx, ClassNameEx);
+      // Members (TClass.Method) give "Unit.TClass", which is not a unit file:
+      // only identifiers declared at unit level are accepted.
+      if (UnitNameEx = '') or not PasExists(UnitNameEx + '.pas') then
+        Continue;
+      if Result = '' then
+        Result := UnitNameEx
+      else if not SameText(Result, UnitNameEx) then
+      begin
+        // Declared in more than one unit: the user must choose (Ctrl+Shift+A).
+        Result := '';
+        Exit;
+      end;
+    end;
+  finally
+    Matches.Free;
   end;
 end;
 

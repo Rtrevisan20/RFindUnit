@@ -6,6 +6,7 @@ uses
   ToolsAPI,
   HDFindUnit.Controller.EnvironmentController,
   HDFindUnit.Model.Settings,
+  Log4Pascal,
   System.Classes,
   System.SysUtils,
   Winapi.Windows;
@@ -39,6 +40,9 @@ procedure Register;
 var
   Services: IOTAServices;
 begin
+  // Called by the IDE and by TRFindUnitMain: registered only once.
+  if CompilerInterceptor <> nil then
+    Exit;
   if not Supports(BorlandIDEServices, IOTAServices, Services) then
     Exit;
 
@@ -65,6 +69,9 @@ begin
   // which runs on every pause while typing - issue #73), import the units of
   // the undeclared identifiers already memorized. The build is not started
   // again: the user recompiles.
+  Logger.Info('TCompilerInterceptor.AfterCompile: Succeeded=%s CodeInsight=%s Env=%s AutoImport=%s',
+    [BoolToStr(Succeeded, True), BoolToStr(IsCodeInsight, True), BoolToStr(FEnvControl <> nil, True),
+     BoolToStr(GlobalSettings.AutoImportEnabled, True)]);
   if Succeeded or IsCodeInsight then
     Exit;
   if (FEnvControl = nil) or not GlobalSettings.AutoImportEnabled then

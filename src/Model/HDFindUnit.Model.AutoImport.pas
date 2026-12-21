@@ -10,8 +10,12 @@ uses
   IniFiles;
 
 type
+  // Returns the only unit that declares Identifier, or '' (none or ambiguous).
+  TUnitResolver = function(const Identifier: string): string of object;
+
   TAutoImport = class(TObject)
   private
+    FResolver: TUnitResolver;
     FIniFilePath: string;
     // The same INI file is also written by TSettings. A TIniFile kept open
     // holds a stale copy (FPC caches the whole file) and UpdateFile wrote it
@@ -31,6 +35,10 @@ type
     procedure SetMemorizedUnit(NameClass, MemUnit: string);
 
     function LoadUnitListToImport: TStringPositionList;
+
+    // Used for identifiers not memorized yet: before, only memorized ones were
+    // imported, so with an empty memory the Auto Import never did anything.
+    property Resolver: TUnitResolver read FResolver write FResolver;
   end;
 
 implementation
@@ -100,6 +108,12 @@ begin
     for ClassItem in ClassesList do
     begin
       UnitItem := Ini.ReadString(SECTION, ClassItem.Value, '');
+      if (UnitItem = '') and Assigned(FResolver) then
+      begin
+        UnitItem := FResolver(ClassItem.Value);
+        if UnitItem <> '' then
+          Ini.WriteString(SECTION, UpperCase(ClassItem.Value), UnitItem);
+      end;
       if UnitItem <> '' then
       begin
         ItemReturn.Value := UnitItem;
@@ -107,6 +121,8 @@ begin
         Result.Add(ItemReturn);
       end;
     end;
+    Logger.Info('TAutoImport.LoadUnitListToImport: %d undeclared identifier(s), %d unit(s) to import',
+      [ClassesList.Count, Result.Count]);
   finally
     Ini.Free;
     ClassesList.Free;
@@ -202,7 +218,11 @@ begin
   try
     Errors := GetErrorListFromActiveModule;
     if Errors = nil then
+    begin
+      Logger.Info('TAutoImport.LoadClassesToImport: no error list from the IDE');
       Exit;
+    end;
+    Logger.Info('TAutoImport.LoadClassesToImport: %d error(s) from the IDE', [Length(Errors)]);
 
     // The error text is translated by the IDE language (the old check for
     // "Undeclared identifier" failed on localized IDEs). Any error naming an
