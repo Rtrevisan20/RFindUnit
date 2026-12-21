@@ -645,14 +645,24 @@ var
   I: Integer;
   DirFiles: TDictionary<string, TFileInfo>;
   FileInfo: TFileInfo;
+  Dir: string;
+  Recursive: Boolean;
 begin
   try
     for I := 0 to SearchPaths.Count - 1 do
     begin
-      if not DirectoryExists(SearchPaths[I]) then
+      // "|dir" = only that folder (Lazarus package units).
+      Dir := SearchPaths[I];
+      Recursive := Copy(Dir, 1, Length(NON_RECURSIVE_PATH_MARK)) <> NON_RECURSIVE_PATH_MARK;
+      if not Recursive then
+        Dir := Copy(Dir, Length(NON_RECURSIVE_PATH_MARK) + 1, MaxInt);
+      if not DirectoryExists(Dir) then
         Continue;
 
-      DirFiles := GetAllPasFilesFromPathRecursive(SearchPaths[I]);
+      if Recursive then
+        DirFiles := GetAllPasFilesFromPathRecursive(Dir)
+      else
+        DirFiles := GetAllPasFilesFromPath(Dir);
       try
         for FileInfo in DirFiles.Values do
           Files.AddOrSetValue(FileInfo.Path, FileInfo);

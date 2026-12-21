@@ -76,6 +76,8 @@ uses
   Windows,
   Types,
   LCLIntf,
+  PackageIntf,
+  CompOptsIntf,
   Log4Pascal;
 {$ELSE}
   System.SysUtils,
@@ -313,13 +315,78 @@ begin
 end;
 {$ELSE}
 function GetProjectSearchPathsFromDproj: TStringList;
+// Lazarus: the project "Other unit files" (recursive, like the Delphi
+// DCC_UnitSearchPath) and the folders of the units of every package the
+// project requires (non-recursive: only the package's own units). The LCL
+// packages are skipped: the LCL is already indexed as library.
+var
+  Proj: TLazProject;
+  UnitPath, Dir, LCLDir: string;
+  Parts: TStringList;
+  PkgList: TFPList;
+  Pkg: TIDEPackage;
+  I, J: Integer;
 begin
-  // Lazarus uses .lpk/.lpi, not .dproj. Parsing project search paths is a
-  // later stage; for now return an empty list.
   Result := TStringList.Create;
   Result.Delimiter := ';';
   Result.StrictDelimiter := True;
   Result.Duplicates := dupIgnore;
+  Result.Sorted := True;
+  try
+    if (LazarusIDE = nil) or (LazarusIDE.ActiveProject = nil) then
+      Exit;
+    Proj := LazarusIDE.ActiveProject;
+
+    Parts := TStringList.Create;
+    try
+      Parts.Delimiter := ';';
+      Parts.StrictDelimiter := True;
+      UnitPath := Proj.LazCompilerOptions.GetUnitPath(False, coptParsed, False);
+      Parts.DelimitedText := UnitPath;
+      for I := 0 to Parts.Count - 1 do
+      begin
+        Dir := ExcludeTrailingPathDelimiter(Trim(Parts[I]));
+        if (Dir <> '') and DirectoryExists(Dir) then
+          Result.Add(Dir);
+      end;
+    finally
+      Parts.Free;
+    end;
+
+    if PackageEditingInterface = nil then
+      Exit;
+    LCLDir := '$(LazarusDir)';
+    if (IDEMacros = nil) or (not IDEMacros.SubstituteMacros(LCLDir)) or (Pos('$(', LCLDir) > 0) then
+      LCLDir := ExtractFilePath(ParamStr(0));
+    LCLDir := UpperCase(IncludeTrailingPathDelimiter(LCLDir) + 'lcl' + PathDelim);
+
+    PkgList := nil;
+    PackageEditingInterface.GetRequiredPackages(Proj, PkgList, []);
+    if PkgList = nil then
+      Exit;
+    try
+      for I := 0 to PkgList.Count - 1 do
+      begin
+        Pkg := TIDEPackage(PkgList[I]);
+        for J := 0 to Pkg.FileCount - 1 do
+        begin
+          if not (Pkg.Files[J].FileType in PkgFileUnitTypes) then
+            Continue;
+          Dir := ExtractFilePath(Pkg.Files[J].GetFullFilename);
+          if (Dir = '') or (Pos(LCLDir, UpperCase(IncludeTrailingPathDelimiter(Dir))) = 1) then
+            Continue;
+          Dir := ExcludeTrailingPathDelimiter(Dir);
+          if DirectoryExists(Dir) then
+            Result.Add(NON_RECURSIVE_PATH_MARK + Dir);
+        end;
+      end;
+    finally
+      PkgList.Free;
+    end;
+  except
+    on E: Exception do
+      Logger.Error('GetProjectSearchPathsFromDproj (Lazarus): ' + E.Message);
+  end;
 end;
 {$ENDIF}
 
