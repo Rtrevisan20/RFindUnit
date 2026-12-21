@@ -58,7 +58,7 @@ uses
   Log4Pascal;
 
 const
-  SECTION = 'MEMORIZEDUNIT';
+  SECTION = MEMORIZED_UNIT_SECTION;
 
 constructor TAutoImport.Create(const IniFilePath: string);
 begin

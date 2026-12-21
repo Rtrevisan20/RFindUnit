@@ -33,6 +33,13 @@ var
 const
    MAX_RETURN_ITEMS = 200;
    AUTO_IMPORT_FILE = 'memoryconfig.ini';
+   // Delphi and Lazarus share memoryconfig.ini, but not the unit names
+   // (System.DateUtils x DateUtils): each IDE keeps its own memory.
+{$IFDEF FPC}
+   MEMORIZED_UNIT_SECTION = 'MEMORIZEDUNIT_LAZARUS';
+{$ELSE}
+   MEMORIZED_UNIT_SECTION = 'MEMORIZEDUNIT';
+{$ENDIF}
 
 implementation
 
