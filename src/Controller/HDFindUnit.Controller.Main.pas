@@ -23,7 +23,9 @@ type
   TRFindUnitMain = class(TNotifierObject, IOTAKeyboardBinding)
   private
     FMenusCreated: Boolean;
-    FMenuItem: TMenuItem;
+    // The whole "Tools > RFindUnit" submenu belongs to the plugin and is
+    // freed on unload (items left behind would point to unloaded code).
+    FRfMenu: TMenuItem;
     FEnvControl: TEnvironmentController;
     FProjectServiceIndex: Integer;
 
@@ -33,7 +35,20 @@ type
     procedure CodeInsightWithImport(const Context: IOTAKeyContext; KeyCode: TShortCut; var BindingResult: TKeyBindingResult);
 
     procedure CreateMenus;
+    procedure AddMenuItem(const Caption, ShortCutText: string; Handler: TNotifyEvent);
     procedure ForceRegisterKeys(Sender: TObject);
+
+    // The actions themselves: shared by the shortcuts and the menu.
+    procedure DoOpenForm(const Context: IOTAKeyContext);
+    procedure DoOrganizeUses;
+    procedure DoUnusedUses;
+    procedure DoImportMissingUnits;
+
+    procedure MenuOpenForm(Sender: TObject);
+    procedure MenuOrganizeUses(Sender: TObject);
+    procedure MenuUnusedUses(Sender: TObject);
+    procedure MenuSettings(Sender: TObject);
+    procedure MenuImportMissingUnits(Sender: TObject);
     procedure GetUnusedUses(const Context: IOTAKeyContext; KeyCode: TShortCut; var BindingResult: TKeyBindingResult);
   public
     constructor Create;
@@ -53,6 +68,7 @@ implementation
 uses
   Log4PAscal,
   HDFindUnit.View.FormSearch,
+  HDFindUnit.View.FormSettings,
   HDFindUnit.Controller.OTAUtils,
   HDFindUnit.Model.Settings,
   System.SysUtils,
@@ -129,14 +145,30 @@ end;
 
 { TFormLauncher }
 
+procedure TRFindUnitMain.AddMenuItem(const Caption, ShortCutText: string; Handler: TNotifyEvent);
+var
+  NewItem: TMenuItem;
+begin
+  NewItem := TMenuItem.Create(FRfMenu);
+  // The shortcut is only shown in the caption (the IDE action menus do not
+  // render #9): setting TMenuItem.ShortCut would make the IDE menu catch the
+  // key before the keyboard binding.
+  if ShortCutText <> '' then
+    NewItem.Caption := Caption + '  (' + ShortCutText + ')'
+  else
+    NewItem.Caption := Caption;
+  NewItem.OnClick := Handler;
+  FRfMenu.Add(NewItem);
+end;
+
 procedure TRFindUnitMain.CreateMenus;
 var
   MainMenu: TMainMenu;
-  NewItem: TMenuItem;
-  RfItemMenu: TMenuItem;
   ToolItem: TMenuItem;
   FirstBreak: TMenuItem;
+  OldMenu: TMenuItem;
   IndexFirstBreak: Integer;
+  Separator: TMenuItem;
 begin
   if not (Supports(BorlandIDEServices, INTAServices)) then
     Exit;
@@ -144,31 +176,71 @@ begin
   if FMenusCreated then
     Exit;
 
-  FMenusCreated := True;
-
   MainMenu := (BorlandIDEServices as INTAServices).MainMenu;
   ToolItem := MainMenu.Items.Find('Tools');
+  if ToolItem = nil then
+    Exit;
+
+  FMenusCreated := True;
+
+  // A submenu left by an older load of the package: replaced.
+  OldMenu := ToolItem.Find('RFindUnit');
+  if OldMenu <> nil then
+    OldMenu.Free;
 
   FirstBreak := ToolItem.Find('-');
   if Assigned(FirstBreak) then
     IndexFirstBreak := ToolItem.IndexOf(FirstBreak) + 1
   else
-    IndexFirstBreak := ToolItem.Count - 1;
+    IndexFirstBreak := ToolItem.Count;
 
-  RfItemMenu := ToolItem.Find('RFindUnit');
-  if RfItemMenu = nil then begin
-    RfItemMenu := TMenuItem.Create(nil);
-    RfItemMenu.Caption := 'RFindUnit';
-    ToolItem.Insert(IndexFirstBreak, RfItemMenu);
+  FRfMenu := TMenuItem.Create(nil);
+  FRfMenu.Caption := 'RFindUnit';
+  ToolItem.Insert(IndexFirstBreak, FRfMenu);
+
+  // Same items and order as the Lazarus "Tools > RFindUnit" submenu.
+  AddMenuItem(Translation.GetMenuSearchUnit, 'Ctrl+Shift+A', MenuOpenForm);
+  AddMenuItem(Translation.GetMenuOrganizeUses, 'Ctrl+Shift+U', MenuOrganizeUses);
+  AddMenuItem(Translation.GetMenuUnusedUses, 'Ctrl+Shift+L', MenuUnusedUses);
+  AddMenuItem(Translation.GetSettingsTitle, '', MenuSettings);
+  AddMenuItem(Translation.GetMenuImportMissingUnits, 'Ctrl+Shift+I', MenuImportMissingUnits);
+
+  Separator := TMenuItem.Create(FRfMenu);
+  Separator.Caption := '-';
+  FRfMenu.Add(Separator);
+  AddMenuItem(Translation.GetMenuForceRegister, '', ForceRegisterKeys);
+end;
+
+procedure TRFindUnitMain.MenuOpenForm(Sender: TObject);
+begin
+  DoOpenForm(nil);
+end;
+
+procedure TRFindUnitMain.MenuOrganizeUses(Sender: TObject);
+begin
+  DoOrganizeUses;
+end;
+
+procedure TRFindUnitMain.MenuUnusedUses(Sender: TObject);
+begin
+  DoUnusedUses;
+end;
+
+procedure TRFindUnitMain.MenuImportMissingUnits(Sender: TObject);
+begin
+  DoImportMissingUnits;
+end;
+
+procedure TRFindUnitMain.MenuSettings(Sender: TObject);
+var
+  SettingsForm: TfrmSettings;
+begin
+  SettingsForm := TfrmSettings.Create(nil);
+  try
+    SettingsForm.ShowModal;
+  finally
+    SettingsForm.Free;
   end;
-
-  NewItem := TMenuItem.Create(nil);
-  NewItem.Caption := Translation.GetMenuForceRegister;
-  NewItem.OnClick := ForceRegisterKeys;
-  RfItemMenu.Add(NewItem);
-  // Kept to be removed on unload: a menu item left behind would point to
-  // code of an unloaded package.
-  FMenuItem := NewItem;
 end;
 
 procedure TRFindUnitMain.ForceRegisterKeys(Sender: TObject);
@@ -202,6 +274,10 @@ begin
   FProjectServiceIndex := ProjectFileStorageService.AddNotifier(FEnvControl);
   TRfPaintUnsuedUses.EnvControl := FEnvControl;
 
+  // The IDE calls the Register of each unit in package order, and this one
+  // runs before the CompilerInterceptor's: the interceptor did not exist yet,
+  // never got the controller and the Auto Import after a build never ran.
+  HDFindUnit.Controller.CompilerInterceptor.Register;
   if CompilerInterceptor <> nil then
     CompilerInterceptor.SetEnvControl(FEnvControl);
 
@@ -213,15 +289,9 @@ end;
 destructor TRFindUnitMain.Destroy;
 var
   ProjectFileStorageService: IOTAProjectFileStorage;
-  RfItemMenu: TMenuItem;
 begin
-  if FMenuItem <> nil then
-  begin
-    RfItemMenu := FMenuItem.Parent;
-    FreeAndNil(FMenuItem);
-    if (RfItemMenu <> nil) and (RfItemMenu.Count = 0) then
-      RfItemMenu.Free;
-  end;
+  // Frees the submenu and its items (owned by it).
+  FreeAndNil(FRfMenu);
 
   TRfPaintUnsuedUses.EnvControl := nil;
   if CompilerInterceptor <> nil then
@@ -258,6 +328,13 @@ procedure TRFindUnitMain.AutoImport(
 );
 begin
   BindingResult := krHandled;
+  DoImportMissingUnits;
+end;
+
+procedure TRFindUnitMain.DoImportMissingUnits;
+begin
+  if FEnvControl = nil then
+    Exit;
   FEnvControl.ImportMissingUnits;
   FEnvControl.ForceLoadProjectPath;
 end;
@@ -278,6 +355,14 @@ procedure TRFindUnitMain.GetUnusedUses(
     KeyCode: TShortCut;
     var BindingResult: TKeyBindingResult
 );
+begin
+  if (FEnvControl = nil) or (OtaGetCurrentSourceEditor = nil) then
+    Exit;
+  BindingResult := krHandled;
+  DoUnusedUses;
+end;
+
+procedure TRFindUnitMain.DoUnusedUses;
 var
   CurEditor: IOTASourceEditor;
   FilePath: string;
@@ -291,8 +376,6 @@ begin
   CurEditor := OtaGetCurrentSourceEditor;
   if CurEditor = nil then
     Exit;
-
-  BindingResult := krHandled;
 
   Logger.Debug('TRFindUnitMain.GetUnusedUses: Fase 3');
   FilePath := CurEditor.FileName;
@@ -380,15 +463,25 @@ procedure TRFindUnitMain.OpenForm(
     KeyCode: TShortCut;
     var BindingResult: TKeyBindingResult
 );
+begin
+  BindingResult := krHandled;
+  DoOpenForm(Context);
+end;
+
+procedure TRFindUnitMain.DoOpenForm(const Context: IOTAKeyContext);
 var
   SelectedText: TStringPosition;
 begin
+  if FEnvControl = nil then
+    Exit;
   FEnvControl.ForceLoadProjectPath;
-  SelectedText := GetSelectedTextFromContext(Context);
+  SelectedText.Value := '';
+  // From the menu there is no key context: only the word at the cursor.
+  if Context <> nil then
+    SelectedText := GetSelectedTextFromContext(Context);
   if SelectedText.Value = '' then
     SelectedText := GetWordAtCursor;
 
-  BindingResult := krHandled;
   if frmFindUnit = nil then begin
     frmFindUnit := TfrmFindUnit.Create(nil);
     frmFindUnit.SetEnvControl(FEnvControl);
@@ -407,6 +500,13 @@ begin
     Exit;
 
   BindingResult := krHandled;
+  DoOrganizeUses;
+end;
+
+procedure TRFindUnitMain.DoOrganizeUses;
+begin
+  if (FEnvControl = nil) or not GlobalSettings.OrganizeUses then
+    Exit;
   FEnvControl.OrganizeUses;
   TfrmMessage.ShowInfoToUser(Translation.GetOrganizeUsesDone + ' ' + Translation.GetOrganizeUsesWarning);
 end;
