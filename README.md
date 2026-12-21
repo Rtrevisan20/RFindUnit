@@ -28,6 +28,11 @@ Todos os comandos também ficam no menu **Tools → RFindUnit**. No Delphi os at
 
 Busca inteligente de units com suporte a namespaces fully qualified e ResourceString. Encontra as Units instaladas com o gerenciador de dependências o [Boss](https://github.com/HashLoad/boss).
 
+- **Ranking que aprende:** com "Lembrar escolhas" ligado, as units que você mais escolhe sobem no resultado (desempate entre itens com a mesma correspondência)
+- **Limite de resultados configurável:** *Configurações → Max. de resultados na busca* (20 a 5000, padrão 200)
+- **Lazarus:** além da LCL/FPC, indexa as pastas "Other unit files" do projeto e as pastas dos pacotes requeridos (BGRABitmap, Indy, Synapse...)
+- **Índice em cache no disco:** ao reabrir a IDE, a library vem do cache e só as units alteradas são lidas de novo (ver [Desempenho](#desempenho))
+
 ![Find Unit](https://github.com/Rtrevisan20/RFindUnit/blob/master/Resources/RFindUnitImage.png)
 
 ### Organize Uses (Ctrl+Shift+U)
@@ -39,6 +44,7 @@ Ordena e organiza a cláusula uses com várias opções:
 - Agrupamento por namespace
 - Quebra de linha configurável
 - Preserva comentários no bloco uses
+- Em DataModules, o uses da implementation fica sempre **abaixo** do `{%CLASSGROUP '...'}` (exigido pela IDE; componentes como o FastReport falham se a diretiva não vier logo após `implementation`). Rodar o Ctrl+Shift+U corrige arquivos que já estejam com o uses acima da diretiva
 
 ![Organize Uses](https://github.com/Rtrevisan20/RFindUnit/blob/master/Resources/organizeAfter.png)
 
@@ -54,6 +60,11 @@ A detecção usa um índice de element names em memória (lookup O(1)) e o resul
 | Cinza | Unit não indexada mas com `.dcu`/`.pas` no disco (ex: `ToolsAPI`, RTL/VCL fora do índice) |
 | Amarelo | Unit distribuída apenas via `.dcp` da IDE (ex: `DockForm`, `DeskUtil`) |
 
+Além do código do `.pas`, a análise lê o `.dfm`/`.fmx`/`.lfm` do form (texto ou binário): ligações com outros forms que só existem ali, como `StyleBook = ViewMain.Style` ou `DataSource = DM.Query`, contam como uso da unit do outro form.
+
+- **Regras extras:** em *Configurações → Uses não utilizados → Regras extras*, uma regra por linha no formato `texto=Unit`: se o texto aparece no código (fora de comentários e strings), a unit conta como usada. Útil para units usadas só por registro ou inicialização
+- **Configuração por projeto:** o botão *Criar configuração para este projeto* cria `<projeto>.rfindunit.ini` ao lado do `.dproj`/`.lpi`; as units ignoradas e as regras extras desse arquivo se somam às globais
+
 O check no gutter (unit sem uses não utilizadas) é renderizado com **SVG** (componente [SVG-Ekot](https://github.com/ekot1/DelphiSVG)), com cor que acompanha o tema da IDE (claro/escuro) automaticamente.
 
 ![Unused Uses](https://github.com/Rtrevisan20/RFindUnit/blob/master/Resources/CheckedAndNotOk.png)
@@ -65,6 +76,10 @@ Quando um build falha com "identificador não encontrado", o plugin procura no �
 ### Internacionalização (i18n)
 
 Suporte a múltiplos idiomas (PT-BR / EN) com tradução dinâmica de todas as mensagens da interface.
+
+### Log detalhado
+
+O log fica em `%APPDATA%\DelphiFindUnit\Logger\`. Para diagnóstico, ligue *Configurações → Log detalhado*: as mensagens de depuração passam a ser gravadas também fora do depurador.
 
 ---
 
@@ -82,6 +97,8 @@ Suporte a múltiplos idiomas (PT-BR / EN) com tradução dinâmica de todas as m
 | Ctrl+Shift+U linhas em branco       | Média       | Removia/adicionava linhas em branco incorretamente                                |
 | Import com comments                 | Média       | Units comentadas no uses não eram importadas/descomentadas                        |
 | Acentuação PT-BR                    | Baixa       | Strings com caracteres corrompidos (encoding sem BOM)                             |
+| Uses acima do `{%CLASSGROUP}`       | **Alta**    | Em DataModules o uses da implementation era inserido acima da diretiva, quebrando componentes (FastReport) |
+| Referências entre forms             | Média       | Unit usada só no `.dfm`/`.fmx` (ex: `StyleBook = ViewMain.Style`) era marcada como não utilizada |
 
 ---
 
@@ -99,11 +116,12 @@ O **Unused Uses (Ctrl+Shift+L)** foi otimizado com um índice de elementos em me
 ### Otimizações aplicadas
 
 - **Índice de element names em memória** — lookup O(1), substituindo a varredura de todas as units indexadas por palavra buscada
+- **Cache do índice em disco** — a library é gravada em `%APPDATA%\DelphiFindUnit\IndexCache\` (um arquivo por IDE). Ao reabrir a IDE o índice carrega em ~0,3 s (2164 units do `$(BDS)\source`) e só os arquivos com data alterada são parseados de novo; o cache só é regravado quando algo mudou
 - **Cache de parsing** — arquivos não modificados não são re-parseados (threshold de 1s)
 - **Fallback pattern-based** — tipos, variáveis e valores de enum que o parser não extrai são detectados por varredura do código real (comentários/strings ignorados)
 - **Detecção de dependências implícitas** — drivers FireDAC (ex: `FireDAC.Phys.PG` via `*Def`), infraestrutura de forms (FMX/FireDAC/Data.Bind por namespace), helpers
 - **Guard de escopo de projeto** — arquivos fora do projeto/biblioteca indexados não geram falsos "unused"
-- **Pintura em 3 cores** — units não indexadas são distinguidas (cinza/azul) das realmente não utilizadas (laranja)
+- **Pintura em 3 cores** — units não indexadas são distinguidas (cinza/amarelo) das realmente não utilizadas (laranja)
 - **Ícones SVG no gutter** — check e ampulheta renderizados via SVG-Ekot, com cor adaptada ao tema da IDE
 
 ### Métricas atuais (97 units analisadas)
@@ -122,7 +140,7 @@ O projeto segue arquitetura **MVC** com prefixo **HD** nas units:
 
 ```
 src/
-  Model/          - Lógica de negócio (20 units)
+  Model/          - Lógica de negócio (22 units)
   View/           - Interface do usuário (4 units + dfm/lfm)
   Controller/     - Controle e orquestração (Delphi: ToolsAPI; Lazarus: IDEIntf)
   Utils/          - Funções auxiliares (1 unit)
