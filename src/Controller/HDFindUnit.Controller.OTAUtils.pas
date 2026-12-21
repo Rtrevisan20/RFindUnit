@@ -416,10 +416,16 @@ begin
   IDEDir := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)));
 
   // LCL: the top folder alone (non-recursive), its subfolders except the
-  // widgetsets, and only the widgetset of this platform.
-  LCLDir := IDEDir + 'lcl';
+  // widgetsets, and only the widgetset of this platform. The IDE macro
+  // $(LazarusDir) first (secondary configs, moved installs), then the folder
+  // of the running IDE.
+  LCLDir := '$(LazarusDir)';
+  if (IDEMacros = nil) or (not IDEMacros.SubstituteMacros(LCLDir))
+    or (Pos('$(', LCLDir) > 0) or (LCLDir = '') then
+    LCLDir := IDEDir;
+  LCLDir := IncludeTrailingPathDelimiter(LCLDir) + 'lcl';
   if not DirectoryExists(LCLDir) then
-    LCLDir := 'C:\lazarus\lcl';
+    LCLDir := IDEDir + 'lcl';
   if DirectoryExists(LCLDir) then
   begin
     AddDir(LCLDir, False);
