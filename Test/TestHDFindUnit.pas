@@ -54,6 +54,12 @@ type
     procedure MaxSearchResultsIsClamped;
   end;
 
+  TTestIndexCache = class(TRFUTestCase)
+  published
+    procedure SaveAndLoadKeepsTheIndex;
+    procedure CorruptFileIsIgnored;
+  end;
+
 implementation
 
 uses
@@ -325,15 +331,82 @@ begin
   Eq(300, MaxSearchResults, 'value in range');
 end;
 
+{ TTestIndexCache }
+
+procedure TTestIndexCache.SaveAndLoadKeepsTheIndex;
+var
+  Units, Loaded: TUnits;
+  Item, Back: TPasFile;
+  ListType: TListType;
+  FileName: string;
+begin
+  FileName := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) + 'rfu_index_test.cache';
+  Item := ParseSample;
+  Ok(Item <> nil, 'sample parsed');
+  Item.FilePath := 'C:\Fake\RFUSample.pas';
+  Item.LastModification := EncodeDate(2026, 12, 21) + 0.5;
+  Units := TUnits.Create;
+  try
+    Units.Add(Item.FilePath, Item);
+    Units.SaveToFile(FileName);
+  finally
+    Units.Free;
+  end;
+
+  Item := ParseSample;
+  Loaded := TUnits.LoadFromFile(FileName);
+  try
+    Ok(Loaded <> nil, 'cache loaded');
+    Eq(1, Loaded.Count, 'unit count');
+    Ok(Loaded.TryGetValue('C:\Fake\RFUSample.pas', Back), 'found by path');
+    Eq(Item.OriginUnitName, Back.OriginUnitName, 'unit name');
+    Ok(Abs(Back.LastModification - (EncodeDate(2026, 12, 21) + 0.5)) < 1e-9, 'date kept');
+    for ListType := Low(TListType) to High(TListType) do
+      Eq(Item.GetListFromType(ListType).Text, Back.GetListFromType(ListType).Text,
+        'list ' + IntToStr(Ord(ListType)));
+    Ok(Loaded.FileExists('RFUSample.pas'), 'unit name index rebuilt');
+  finally
+    Loaded.Free;
+    Item.Free;
+    DeleteFile(FileName);
+  end;
+end;
+
+procedure TTestIndexCache.CorruptFileIsIgnored;
+var
+  FileName: string;
+  List: TStringList;
+  Loaded: TUnits;
+begin
+  FileName := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) + 'rfu_index_bad.cache';
+  List := TStringList.Create;
+  try
+    List.Text := 'not a cache';
+    List.SaveToFile(FileName);
+  finally
+    List.Free;
+  end;
+  Loaded := TUnits.LoadFromFile(FileName);
+  try
+    Ok(Loaded = nil, 'corrupt cache returns nil');
+    Ok(TUnits.LoadFromFile(FileName + '.missing') = nil, 'missing file returns nil');
+  finally
+    Loaded.Free;
+    DeleteFile(FileName);
+  end;
+end;
+
 initialization
 {$IFDEF FPC}
   RegisterTest(TTestUtils);
   RegisterTest(TTestPasParser);
   RegisterTest(TTestSearch);
+  RegisterTest(TTestIndexCache);
 {$ELSE}
   RegisterTest(TTestUtils.Suite);
   RegisterTest(TTestPasParser.Suite);
   RegisterTest(TTestSearch.Suite);
+  RegisterTest(TTestIndexCache.Suite);
 {$ENDIF}
 
 end.

@@ -231,6 +231,13 @@ begin
   LoadProjectPath;
 end;
 
+function LibraryIndexCacheFile: string;
+begin
+  // One file per IDE: Delphi versions and Lazarus index different sources.
+  Result := FindUnitDir + 'IndexCache\library_'
+    + {$IFDEF FPC}'lazarus'{$ELSE}'d' + IntToStr(Trunc(CompilerVersion)){$ENDIF} + '.cache';
+end;
+
 procedure TEnvironmentController.CreateLibraryPathUnits(OldItems: TUnits);
 var
   Paths: TStringList;
@@ -263,6 +270,10 @@ begin
 
     if FLibraryPath = nil then
       FLibraryPath := TUnitsController.Create;
+    // First load after the IDE starts: reuse the index saved on disk, only
+    // files changed since then are parsed again (M02).
+    if OldItems = nil then
+      OldItems := TUnits.LoadFromFile(LibraryIndexCacheFile);
     FLibraryPathWorker := TParserWorker.Create(Paths, Files, OldItems);
     FLibraryPathWorker.Start(OnFinishedLibraryPathScan);
   except
@@ -306,6 +317,10 @@ begin
       FLibraryPath := TUnitsController.Create;
     if FDestroying then
       Exit;
+    // First load after the IDE starts: reuse the index saved on disk, only
+    // files changed since then are parsed again (M02).
+    if OldItems = nil then
+      OldItems := TUnits.LoadFromFile(LibraryIndexCacheFile);
     FLibraryPathWorker := TParserWorker.Create(Paths, Files, OldItems);
     FLibraryPathWorker.Start(OnFinishedLibraryPathScan);
   except
@@ -762,6 +777,15 @@ begin
     FindUnits.Free;
     Exit;
   end;
+  // Saved before publishing: once published, a new load may take these
+  // units as its cache and change them.
+  if (FLibraryPathWorker <> nil) and FLibraryPathWorker.Changed then
+    try
+      FindUnits.SaveToFile(LibraryIndexCacheFile);
+    except
+      on E: Exception do
+        Logger.Error('TEnvironmentController.OnFinishedLibraryPathScan: %s', [E.Message]);
+    end;
   FLibraryPath.Units := FindUnits;
   FLibraryPath.Ready := True;
   FScanFinished.SetEvent;

@@ -32,6 +32,13 @@ type
     function FileExists(Key: string): Boolean;
     function ContainsPath(const Path: string): Boolean;
 
+    // Disk cache of the index (M02). The worker reuses an item only when the
+    // file date still matches, so a stale cache costs a re-parse, never a
+    // wrong result. LoadFromFile returns nil if the file is missing, belongs
+    // to another plugin version or is corrupt.
+    procedure SaveToFile(const FileName: string);
+    class function LoadFromFile(const FileName: string): TUnits;
+
     property Items[const Key: string]: TPasFile read GetItem; default;
     property Count: Integer read GetCount;
   end;
@@ -416,6 +423,166 @@ end;
 function TUnits.Values: TDictionary<string,TPasFile>.TValueCollection;
 begin
   Result := FUnitsPath.Values;
+end;
+
+const
+  INDEX_CACHE_MAGIC: Integer = $58444652; // 'RFDX'
+  // Bump when TPasFileParser changes what it extracts: files whose date did
+  // not change would otherwise keep the old parse result.
+  INDEX_CACHE_FORMAT: Integer = 1;
+
+procedure CacheWriteInt(Stream: TStream; Value: Integer);
+begin
+  Stream.WriteBuffer(Value, SizeOf(Value));
+end;
+
+function CacheReadInt(Stream: TStream): Integer;
+begin
+  Stream.ReadBuffer(Result, SizeOf(Result));
+end;
+
+procedure CacheWriteStr(Stream: TStream; const Value: string);
+var
+  Bytes: {$IFDEF FPC}string{$ELSE}UTF8String{$ENDIF};
+  Len: Integer;
+begin
+  Bytes := {$IFDEF FPC}Value{$ELSE}UTF8Encode(Value){$ENDIF};
+  Len := Length(Bytes);
+  CacheWriteInt(Stream, Len);
+  if Len > 0 then
+    Stream.WriteBuffer(Bytes[1], Len);
+end;
+
+function CacheReadStr(Stream: TStream): string;
+var
+  Bytes: {$IFDEF FPC}string{$ELSE}UTF8String{$ENDIF};
+  Len: Integer;
+begin
+  Len := CacheReadInt(Stream);
+  if (Len < 0) or (Len > Stream.Size - Stream.Position) then
+    raise EReadError.Create('Invalid index cache string');
+  SetLength(Bytes, Len);
+  if Len > 0 then
+    Stream.ReadBuffer(Bytes[1], Len);
+  Result := {$IFDEF FPC}Bytes{$ELSE}UTF8ToString(Bytes){$ENDIF};
+end;
+
+procedure TUnits.SaveToFile(const FileName: string);
+var
+  Stream: TMemoryStream;
+  PasFile: TPasFile;
+  ListType: TListType;
+  List: TStringList;
+  I: Integer;
+  TmpName: string;
+  Watch: TStopwatch;
+begin
+  Watch := TStopwatch.StartNew;
+  Stream := TMemoryStream.Create;
+  try
+    CacheWriteInt(Stream, INDEX_CACHE_MAGIC);
+    CacheWriteInt(Stream, INDEX_CACHE_FORMAT);
+    CacheWriteStr(Stream, VERSION_STR);
+    CacheWriteInt(Stream, FUnitsPath.Count);
+    for PasFile in FUnitsPath.Values do
+    begin
+      CacheWriteStr(Stream, PasFile.FilePath);
+      CacheWriteStr(Stream, PasFile.OriginUnitName);
+      Stream.WriteBuffer(PasFile.LastModification, SizeOf(TDateTime));
+      for ListType := Low(TListType) to High(TListType) do
+      begin
+        List := PasFile.GetListFromType(ListType);
+        CacheWriteInt(Stream, List.Count);
+        for I := 0 to List.Count - 1 do
+          CacheWriteStr(Stream, List[I]);
+      end;
+    end;
+
+    // Write to a temp file first: a crash in the middle never leaves a
+    // truncated cache behind.
+    ForceDirectories(ExtractFilePath(FileName));
+    TmpName := FileName + '.tmp';
+    Stream.SaveToFile(TmpName);
+    if SysUtils.FileExists(FileName) then
+      SysUtils.DeleteFile(FileName);
+    if not RenameFile(TmpName, FileName) then
+      Logger.Error('TUnits.SaveToFile: could not rename %s', [TmpName])
+    else
+      Logger.Info('TUnits.SaveToFile: %d units, %d KB in %d ms -> %s',
+        [FUnitsPath.Count, Stream.Size div 1024, Watch.ElapsedMilliseconds, FileName]);
+  finally
+    Stream.Free;
+  end;
+end;
+
+class function TUnits.LoadFromFile(const FileName: string): TUnits;
+var
+  Stream: TMemoryStream;
+  PasFile: TPasFile;
+  ListType: TListType;
+  List: TStringList;
+  Count, ItemCount, I, J: Integer;
+  Modified: TDateTime;
+  Watch: TStopwatch;
+begin
+  Result := nil;
+  if not SysUtils.FileExists(FileName) then
+    Exit;
+
+  Watch := TStopwatch.StartNew;
+  Stream := TMemoryStream.Create;
+  try
+    try
+      Stream.LoadFromFile(FileName);
+      if (CacheReadInt(Stream) <> INDEX_CACHE_MAGIC)
+        or (CacheReadInt(Stream) <> INDEX_CACHE_FORMAT)
+        or (CacheReadStr(Stream) <> VERSION_STR) then
+      begin
+        Logger.Info('TUnits.LoadFromFile: cache from another version ignored: %s', [FileName]);
+        Exit;
+      end;
+
+      Count := CacheReadInt(Stream);
+      Result := TUnits.Create;
+      for I := 0 to Count - 1 do
+      begin
+        PasFile := TPasFile.Create;
+        try
+          PasFile.FilePath := CacheReadStr(Stream);
+          PasFile.OriginUnitName := CacheReadStr(Stream);
+          Stream.ReadBuffer(Modified, SizeOf(TDateTime));
+          PasFile.LastModification := Modified;
+          for ListType := Low(TListType) to High(TListType) do
+          begin
+            List := PasFile.GetListFromType(ListType);
+            ItemCount := CacheReadInt(Stream);
+            if (ItemCount < 0) or (ItemCount > Stream.Size - Stream.Position) then
+              raise EReadError.Create('Invalid index cache list');
+            // Saved already sorted: append without the binary search.
+            List.Sorted := False;
+            List.Capacity := ItemCount;
+            for J := 0 to ItemCount - 1 do
+              List.Add(CacheReadStr(Stream));
+            List.Sorted := True;
+          end;
+        except
+          PasFile.Free;
+          raise;
+        end;
+        Result.Add(PasFile.FilePath, PasFile);
+      end;
+      Logger.Info('TUnits.LoadFromFile: %d units in %d ms <- %s',
+        [Result.Count, Watch.ElapsedMilliseconds, FileName]);
+    except
+      on E: Exception do
+      begin
+        Logger.Error('TUnits.LoadFromFile: corrupt cache ignored (%s): %s', [E.Message, FileName]);
+        FreeAndNil(Result);
+      end;
+    end;
+  finally
+    Stream.Free;
+  end;
 end;
 
 end.

@@ -35,6 +35,7 @@ type
     FIncluder: IIncludeHandler;
     FParsedItems: Integer;
     FCacheFiles: TUnits;
+    FChanged: Boolean;
 
     FCallBack: TOnFinished;
 
@@ -58,6 +59,9 @@ type
 
     property ItemsToParse: Integer read GetItemsToParse;
     property ParsedItems: Integer read FParsedItems;
+    // True when the result differs from the cache it started from (files
+    // parsed again, new or removed): only then the disk cache is rewritten.
+    property Changed: Boolean read FChanged;
 
 
     procedure RemoveCallBack;
@@ -332,6 +336,8 @@ begin
     end;
 
     Logger.Debug('TParserWorker.ParseFiles: total to parse = %d', [ItemsToParser.Count]);
+    // Items left in the cache are files that no longer exist.
+    FChanged := (FCacheFiles = nil) or (ItemsToParser.Count > 0) or (FCacheFiles.Count > 0);
 
     {$IFDEF FPC}
     for I := 0 to ItemsToParser.Count - 1 do
