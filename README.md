@@ -182,6 +182,14 @@ As configurações ficam em `%APPDATA%\DelphiFindUnit\memoryconfig.ini`, compart
 
 ---
 
+
+## Testes
+
+- Delphi: `Test\run-tests-delphi.cmd` (DUnit)
+- Lazarus/FPC: `Test\run-tests-fpc.cmd` (fpcunit)
+
+O CI (GitHub Actions) compila o pacote do Lazarus e roda os testes FPC a cada push.
+
 ## Licença
 
 MIT License — Veja o arquivo [LICENSE](LICENSE) para detalhes.

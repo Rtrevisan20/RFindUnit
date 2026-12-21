@@ -1,0 +1,33 @@
+name: Lazarus
+
+# Builds the Lazarus package and runs the unit tests with FPC.
+# Delphi cannot run on public runners (license): build it locally.
+
+on:
+  push:
+    branches: [ master, Dev ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lazarus
+        uses: gcarreno/setup-lazarus@v3
+        with:
+          lazarus-version: stable
+          with-cache: true
+
+      - name: Build package
+        shell: cmd
+        run: lazbuild Packages\Lazarus\HDFindUnit.Lazarus.lpk
+
+      - name: Unit tests
+        shell: pwsh
+        run: |
+          $fpc = (Get-Command fpc.exe).Source
+          cmd /c "Test\run-tests-fpc.cmd `"$fpc`""
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
