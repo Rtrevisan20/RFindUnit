@@ -72,7 +72,6 @@ type
     btnCreateProjectConfiguration: TButton;
     tsUnusedUses: TTabSheet;
     mmoIgnoreUses: TMemo;
-    chbFeatureUnusedUses: TCheckBox;
     chbDontBreakLineForNonNameSpaceUnits: TCheckBox;
     chkSortUsesByLevel: TCheckBox;
     shpUnused: TShape;
@@ -152,7 +151,6 @@ begin
     FSettings.BreakUsesLineAtPosition := BreakAt;
   FSettings.GroupNonNamespaceUnits := chbGroupNonNameSpaceUnits.Checked;
   FSettings.IgnoreUsesUnused := mmoIgnoreUses.Lines.CommaText;
-  FSettings.EnableExperimentalFindUnusedUses := chbFeatureUnusedUses.Checked;
   FSettings.EnableUnusedUsesHighlight := chbEnableHighlight.Checked;
   FSettings.BreakLineForNonDomainUses := not chbDontBreakLineForNonNameSpaceUnits.Checked;
   FSettings.Language := cbbLanguage.ItemIndex;
@@ -216,7 +214,6 @@ begin
   chbOrganizeUsesAfterInsertingNewUsesUnit.Checked := FSettings.OrganizeUsesAfterAddingNewUsesUnit;
   chbGroupNonNameSpaceUnits.Checked := FSettings.GroupNonNamespaceUnits;
   mmoIgnoreUses.Lines.CommaText := FSettings.IgnoreUsesUnused;
-  chbFeatureUnusedUses.Checked := FSettings.EnableExperimentalFindUnusedUses;
   chbEnableHighlight.Checked := FSettings.EnableUnusedUsesHighlight;
   chbDontBreakLineForNonNameSpaceUnits.Checked := not FSettings.BreakLineForNonDomainUses;
   cbbLanguage.ItemIndex := FSettings.Language;
@@ -277,7 +274,6 @@ begin
   chbDontBreakLineForNonNameSpaceUnits.Hint := Translation.GetSettingsDontBreakNonNamespaceHint;
   lblBreakLineAt.Caption := Translation.GetSettingsBreakLineAt;
   btnCreateProjectConfiguration.Caption := Translation.GetSettingsCreateProjectConfig;
-  chbFeatureUnusedUses.Caption := Translation.GetSettingsExperimentalUnused;
   chbEnableHighlight.Caption := Translation.GetSettingsEnableHighlight;
   Label3.Caption := Translation.GetSettingsUnderlineMeaning;
   Label2.Caption := Translation.GetSettingsImportNotUsed;

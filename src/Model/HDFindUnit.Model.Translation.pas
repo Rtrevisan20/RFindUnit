@@ -63,7 +63,6 @@ type
     function GetSettingsBreakLineAt: string; virtual; abstract;
     function GetSettingsSortHint: string; virtual; abstract;
     function GetSettingsCreateProjectConfig: string; virtual; abstract;
-    function GetSettingsExperimentalUnused: string; virtual; abstract;
     function GetSettingsEnableHighlight: string; virtual; abstract;
     function GetSettingsUnderlineMeaning: string; virtual; abstract;
     function GetSettingsImportNotUsed: string; virtual; abstract;
@@ -148,7 +147,6 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetSettingsBreakLineAt: string; override;
     function GetSettingsSortHint: string; override;
     function GetSettingsCreateProjectConfig: string; override;
-    function GetSettingsExperimentalUnused: string; override;
     function GetSettingsEnableHighlight: string; override;
     function GetSettingsUnderlineMeaning: string; override;
     function GetSettingsImportNotUsed: string; override;
@@ -233,7 +231,6 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetSettingsBreakLineAt: string; override;
     function GetSettingsSortHint: string; override;
     function GetSettingsCreateProjectConfig: string; override;
-    function GetSettingsExperimentalUnused: string; override;
     function GetSettingsEnableHighlight: string; override;
     function GetSettingsUnderlineMeaning: string; override;
     function GetSettingsImportNotUsed: string; override;
@@ -491,11 +488,6 @@ end;
 function TTranslationPTBR.GetSettingsCreateProjectConfig: string;
 begin
   Result := 'Criar configuração para este projeto';
-end;
-
-function TTranslationPTBR.GetSettingsExperimentalUnused: string;
-begin
-  Result := 'Ativar recurso experimental: encontre uses não utilizados';
 end;
 
 function TTranslationPTBR.GetSettingsEnableHighlight: string;
@@ -853,11 +845,6 @@ end;
 function TTranslationEN.GetSettingsCreateProjectConfig: string;
 begin
   Result := 'Create configuration for this project';
-end;
-
-function TTranslationEN.GetSettingsExperimentalUnused: string;
-begin
-  Result := 'Enable experimental feature: find unused uses';
 end;
 
 function TTranslationEN.GetSettingsEnableHighlight: string;

@@ -53,7 +53,6 @@ type
     function GetSettingsBreakLineAt: string;
     function GetSettingsSortHint: string;
     function GetSettingsCreateProjectConfig: string;
-    function GetSettingsExperimentalUnused: string;
     function GetSettingsEnableHighlight: string;
     function GetSettingsUnderlineMeaning: string;
     function GetSettingsImportNotUsed: string;

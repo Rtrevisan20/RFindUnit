@@ -278,17 +278,9 @@ object frmSettings: TfrmSettings
           Visible = False
           OnClick = btnCreateProjectConfigurationClick
         end
-        object chbFeatureUnusedUses: TCheckBox
-          Left = 324
-          Top = 129
-          Width = 297
-          Height = 17
-          Caption = 'Ativar recurso experimental: encontre uses n'#227'o utilizados'
-          TabOrder = 3
-        end
         object chbEnableHighlight: TCheckBox
           Left = 324
-          Top = 150
+          Top = 129
           Width = 350
           Height = 17
           Caption = 'Habilitar destaque de units n'#227'o utilizadas (underline no c'#243'digo)'

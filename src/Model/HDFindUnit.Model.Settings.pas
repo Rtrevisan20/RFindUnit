@@ -26,7 +26,6 @@ type
     SettingFormStartPosX            : Integer;
     SettingFormStartPosY            : Integer;
     IgnoreUsesUnused                : string;
-    EnableExperimentalFindUnusedUses: Boolean;
     EnableUnusedUsesHighlight       : Boolean;
     BreakLineForNonDomainUses       : Boolean;
     Language                        : Integer;
@@ -53,7 +52,6 @@ type
     function  GetSettingFormStartPosY               : Integer;
     function  GetSettingFormWidth                   : Cardinal;
     function  GetIgnoreUsesUnused                   : string;
-    function  GetEnableExperimentalFindUnusedUses   : Boolean;
     function  GetEnableUnusedUsesHighlight          : Boolean;
     function  GetBreakLineForNonDomainUses          : Boolean;
     function  GetLanguage                           : Integer;
@@ -75,7 +73,6 @@ type
     procedure SetSettingFormStartPosY               (const Value: Integer);
     procedure SetSettingFormWidth                   (const Value: Cardinal);
     procedure SetUsesUnused                         (const Value: string);
-    procedure SetEnableExperimentalFindUnusedUses   (const Value: Boolean);
     procedure SetEnableUnusedUsesHighlight          (const Value: Boolean);
     procedure SetBreakLineForNonDomainUses          (const Value: Boolean);
     procedure SetLanguage                           (const Value: Integer);
@@ -102,7 +99,6 @@ type
     property IgnoreUsesUnused         : string    read GetIgnoreUsesUnused          write SetUsesUnused;
     property BreakLineForNonDomainUses: Boolean   read GetBreakLineForNonDomainUses write SetBreakLineForNonDomainUses;
     property OrganizeUsesAfterAddingNewUsesUnit : Boolean read GetOrganizeUsesAfterAddingNewUsesUnit  write SetOrganizeUsesAfterAddingNewUsesUnit;
-    property EnableExperimentalFindUnusedUses   : Boolean read GetEnableExperimentalFindUnusedUses    write SetEnableExperimentalFindUnusedUses;
     property EnableUnusedUsesHighlight          : Boolean read GetEnableUnusedUsesHighlight           write SetEnableUnusedUsesHighlight;
     property Language                           : Integer read GetLanguage                            write SetLanguage;
     class function GetCacheSettings: TCacheSettings;
@@ -138,7 +134,6 @@ const
   CONF_FORM_SETTINGS_START_X        = 'FORM_SETTINGS_START_X';
   CONF_FORM_SETTINGS_START_Y        = 'FORM_SETTINGS_START_Y';
   CONF_IGNORED_USES                 = 'IGNORED_USES';
-  CONF_EXPRIMENTAL_UNUSED_USES      = 'EXPRIMENTAL_UNUSED_USES';
   CONF_UNUSED_HIGHLIGHT             = 'UNUSED_HIGHLIGHT';
   CONF_BREAK_LINE_NON_DOMAIN_USES   = 'BREAK_LINE_NON_DOMAIN_USES';
   CONF_ALWAYSUSEINTERFACESECTION_ENABLED = 'ALWAYSUSEINTERFACESECTION_ENABLED';
@@ -168,18 +163,12 @@ begin
     Result.SettingFormStartPosX             := Settings.SettingFormStartPosX;
     Result.SettingFormStartPosY             := Settings.SettingFormStartPosY;
     Result.IgnoreUsesUnused                 := Settings.IgnoreUsesUnused;
-    Result.EnableExperimentalFindUnusedUses := Settings.EnableExperimentalFindUnusedUses;
     Result.EnableUnusedUsesHighlight        := Settings.EnableUnusedUsesHighlight;
     Result.BreakLineForNonDomainUses        := Settings.BreakLineForNonDomainUses;
     Result.Language                         := Settings.Language;
   finally
     Settings.Free;
   end;
-end;
-
-function TSettings.GetEnableExperimentalFindUnusedUses: Boolean;
-begin
-  Result := FIni.ReadBool(SETTINGS_SECTION, CONF_EXPRIMENTAL_UNUSED_USES, False);
 end;
 
 function TSettings.GetEnableUnusedUsesHighlight: Boolean;
@@ -431,12 +420,6 @@ end;
 procedure TSettings.SetBreakUsesLineAtPosition(const Value: Cardinal);
 begin
   FIni.WriteInteger(SETTINGS_SECTION, CONF_BREAK_USES_LINE_AT_POSITION, Value);
-  FIni.UpdateFile;
-end;
-
-procedure TSettings.SetEnableExperimentalFindUnusedUses(const Value: Boolean);
-begin
-  FIni.WriteBool(SETTINGS_SECTION, CONF_EXPRIMENTAL_UNUSED_USES, Value);
   FIni.UpdateFile;
 end;
 

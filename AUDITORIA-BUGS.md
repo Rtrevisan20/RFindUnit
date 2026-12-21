@@ -97,7 +97,7 @@ Severidade: 🔴 crítico (corrompe código, crash, recurso morto) · 🟠 alto 
 | ID | Onde | Item |
 |---|---|---|
 | B49 | `CompilerInterceptor.pas` | Todos os métodos estão vazios. O throttling descrito no AGENTS (#73) não existe mais. Candidato a remoção |
-| B50 | `Settings.EnableExperimentalFindUnusedUses` | O setting nunca é consultado |
+| B50 | `Settings.EnableExperimentalFindUnusedUses` | O setting nunca é consultado — ✅ removido (a pintura já é controlada por "Habilitar destaque") |
 | B51 | `FormSettings.btnCreateProjectConfiguration` | Só mostra o nome do projeto (sobra de debug). No Delphi dá AV sem projeto aberto |
 | B52 | `EnvironmentController.GetLibraryPathStatus` | O worker nunca é liberado, então o status nunca volta para "Pronto" |
 | B53 | `SearchString.GetMatch` | `Result.Text := Result.Text + …` é quadrático (performance) |
@@ -120,7 +120,7 @@ Severidade: 🔴 crítico (corrompe código, crash, recurso morto) · 🟠 alto 
 | 5 — Vazamentos/performance | B15, B48, B53 (+ unit grudada no 1º resultado da busca) | ✅ Corrigido em 2026-12-20. Compila em Delphi e Lazarus. **Falta testar na IDE** |
 | 6 — Médios/baixos | B30, B31, B34–B46, B51, B52, B55–B58 (B32/B33 já resolvidos no grupo 1) | ✅ Corrigido em 2026-12-20. Compila em Delphi e Lazarus. **Falta testar na IDE** |
 | 6 — Auto Import | B49, B54 | ✅ Implementado em 2026-12-20: import automático após build com falha (Delphi: `AfterCompile`; Lazarus: `OnProjectBuildingFinished`), detecção independente do idioma (Delphi: identificador entre aspas no Error Insight; Lazarus: mensagem FPC 5000), só importa identificadores memorizados. **Falta testar na IDE** |
-| 6 — Pendentes de decisão | B50 (setting experimental sem efeito), B45 parcial (botão Cancelar) | ⏳ Aguardando decisão do usuário |
+| 6 — Pendentes de decisão | ~~B50~~ ✅ removido, B45 parcial (botão Cancelar) | ⏳ Aguardando decisão do usuário |
 
 ## 4. Ordem sugerida de correção
 
