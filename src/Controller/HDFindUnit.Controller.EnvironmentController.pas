@@ -379,8 +379,14 @@ end;
 
 procedure TEnvironmentController.ForceRunDependencies;
 begin
-  LoadLibraryPath;
-  LoadProjectPath;
+  // Only what is not ready. Reloading a part that was already ready made a
+  // loop with the paint (called on every repaint): the library finished while
+  // the project reloaded, the next paint restarted the library, and so on -
+  // both were never ready together (eternal hourglass on Unused Uses).
+  if not IsLibraryPathsUnitReady then
+    LoadLibraryPath;
+  if not IsProjectsUnitReady then
+    LoadProjectPath;
 end;
 
 function TEnvironmentController.GetFullMatch(const SearchString: string): TStringList;
