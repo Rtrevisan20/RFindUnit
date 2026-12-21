@@ -4,6 +4,10 @@ interface
 
 uses
   Classes,
+  Controls,
+  ExtCtrls,
+  ProjectIntf,
+  Forms,
   IDECommands,
   LazIDEIntf,
   Log4Pascal,
@@ -44,6 +48,13 @@ type
     procedure RunAutoImport(Sender: TObject);
     procedure RunUnusedUses(Sender: TObject);
     procedure OnProjectBuildingFinished(Sender: TObject; BuildSuccessful: Boolean);
+    function OnProjectOpened(Sender: TObject; AProject: TLazProject): TModalResult;
+    procedure OnPendingImportTimer(Sender: TObject);
+  private
+    // Build failed before the index was ready (it is created on first use):
+    // the import waits for it instead of finding nothing.
+    FPendingTimer: TTimer;
+    FPendingTicks: Integer;
   public
     constructor Create;
     destructor Destroy; override;
@@ -62,7 +73,11 @@ begin
 
   // Auto Import after a failed build (same behaviour as the Delphi side).
   if LazarusIDE <> nil then
+  begin
     LazarusIDE.AddHandlerOnProjectBuildingFinished(RFindUnitLazarusMain.OnProjectBuildingFinished);
+    // Index while the user works, so the first Auto Import already has it.
+    LazarusIDE.AddHandlerOnProjectOpened(RFindUnitLazarusMain.OnProjectOpened);
+  end;
 
   Category := RegisterIDECommandCategory(nil, 'HDFindUnit', 'RFindUnit');
 
@@ -147,7 +162,11 @@ end;
 destructor TRFindUnitLazarusMain.Destroy;
 begin
   if LazarusIDE <> nil then
+  begin
     LazarusIDE.RemoveHandlerOnProjectBuildingFinished(OnProjectBuildingFinished);
+    LazarusIDE.RemoveHandlerOnProjectOpened(OnProjectOpened);
+  end;
+  FreeAndNil(FPendingTimer);
   FEnvControl := nil;
   FEnvIntf := nil;
   inherited Destroy;
@@ -192,10 +211,52 @@ begin
     Exit;
   try
     EnsureEnvControl;
-    FEnvControl.ImportMissingUnits(False);
+    if FEnvControl.IsLibraryPathsUnitReady then
+    begin
+      FEnvControl.ImportMissingUnits(False);
+      Exit;
+    end;
+    if FPendingTimer = nil then
+    begin
+      FPendingTimer := TTimer.Create(nil);
+      FPendingTimer.Interval := 500;
+      FPendingTimer.OnTimer := OnPendingImportTimer;
+    end;
+    FPendingTicks := 0;
+    FPendingTimer.Enabled := True;
   except
     on E: Exception do
       Logger.Error('OnProjectBuildingFinished: %s', [E.Message]);
+  end;
+end;
+
+procedure TRFindUnitLazarusMain.OnPendingImportTimer(Sender: TObject);
+begin
+  Inc(FPendingTicks);
+  if (FEnvControl = nil) or (FPendingTicks > 120) then // gives up after 60 s
+  begin
+    FPendingTimer.Enabled := False;
+    Exit;
+  end;
+  if not FEnvControl.IsLibraryPathsUnitReady then
+    Exit;
+  FPendingTimer.Enabled := False;
+  try
+    FEnvControl.ImportMissingUnits(False);
+  except
+    on E: Exception do
+      Logger.Error('OnPendingImportTimer: %s', [E.Message]);
+  end;
+end;
+
+function TRFindUnitLazarusMain.OnProjectOpened(Sender: TObject; AProject: TLazProject): TModalResult;
+begin
+  Result := mrOk;
+  try
+    EnsureEnvControl;
+  except
+    on E: Exception do
+      Logger.Error('OnProjectOpened: %s', [E.Message]);
   end;
 end;
 
