@@ -357,10 +357,14 @@ function TUnsedUsesProcessor.GetIgnoredUses: TDictionary<string, string>;
 var
   IgnoredUses: TStringList;
   IgnoreUse: string;
+  ProjectIgnored: string;
 begin
   Result := TDictionary<string, string>.Create;
   IgnoredUses := TStringList.Create;
   IgnoredUses.CommaText := GlobalSettings.IgnoreUsesUnused;
+  ReadProjectOverrides(ProjectIgnored, nil);
+  if Trim(ProjectIgnored) <> '' then
+    IgnoredUses.CommaText := IgnoredUses.CommaText + ',' + ProjectIgnored;
   for IgnoreUse in IgnoredUses do
   begin
     if Trim(IgnoreUse) = '' then
@@ -454,12 +458,21 @@ end;
 procedure TUnsedUsesProcessor.ApplyUserRules(const UpperText: string);
 var
   Rules: TStringList;
+  ProjectRules: TStringList;
+  ProjectIgnored: string;
   I: Integer;
   Key, UnitValue: string;
 begin
   Rules := TStringList.Create;
   try
     Rules.Text := GlobalSettings.UnusedRules;
+    ProjectRules := TStringList.Create;
+    try
+      ReadProjectOverrides(ProjectIgnored, ProjectRules);
+      Rules.AddStrings(ProjectRules);
+    finally
+      ProjectRules.Free;
+    end;
     for I := 0 to Rules.Count - 1 do
     begin
       Key := Trim(Rules.Names[I]);

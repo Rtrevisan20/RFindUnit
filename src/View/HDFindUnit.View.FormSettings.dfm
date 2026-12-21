@@ -293,12 +293,11 @@ object frmSettings: TfrmSettings
         end
         object btnCreateProjectConfiguration: TButton
           Left = 483
-          Top = 345
+          Top = 377
           Width = 192
           Height = 25
           Caption = 'Criar configura'#231#227'o para este projeto'
           TabOrder = 4
-          Visible = False
           OnClick = btnCreateProjectConfigurationClick
         end
         object chbEnableHighlight: TCheckBox

@@ -118,6 +118,7 @@ implementation
 
 uses
   HDFindUnit.Model.UnusedUses,
+  HDFindUnit.Model.Settings,
 {$IFDEF FPC}
   Windows,
   Dialogs,
@@ -707,6 +708,7 @@ begin
   end;
 
   Logger.Debug('TEnvironmentController.LoadProjectPath: yes');
+  ProjectConfigFile := GetProjectConfigFilePath;
 
   FProjectPathLoading := True;
 
@@ -905,6 +907,7 @@ var
   OldUnits: TUnits;
 begin
   Logger.Debug('TEnvironmentController.ProjectClosing');
+  ProjectConfigFile := '';
   if FProjectUnits <> nil then
   begin
     FProjectUnits.Ready := False;

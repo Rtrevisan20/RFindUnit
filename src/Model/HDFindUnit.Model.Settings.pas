@@ -126,6 +126,15 @@ type
 
 var
   GlobalSettings: TCacheSettings;
+  // "<project>.rfindunit.ini" of the open project ('' = none). Set on the
+  // main thread when the project is (re)loaded; read by the analysis.
+  ProjectConfigFile: string;
+
+// Project configuration (adds to the global one): ignored units (comma
+// separated) and extra Unused Uses rules ("text=Unit" lines).
+procedure ReadProjectOverrides(out IgnoredUses: string; Rules: TStrings);
+// Creates the project configuration file with a commented template.
+procedure CreateProjectConfigFile(const FileName: string);
 
 // Max items in the Find Unit result list (setting, clamped to 20..5000).
 function MaxSearchResults: Integer;
@@ -387,6 +396,50 @@ end;
 function TSettings.GetUseDefaultSearchMatch: Boolean;
 begin
   Result := FIni.ReadBool(SETTINGS_SECTION, CONF_DEFAULT_SORT_MATCH, True);
+end;
+
+procedure ReadProjectOverrides(out IgnoredUses: string; Rules: TStrings);
+var
+  Ini: TIniFile;
+  FileName: string;
+begin
+  IgnoredUses := '';
+  FileName := ProjectConfigFile;
+  if (FileName = '') or (not FileExists(FileName)) then
+    Exit;
+  Ini := TIniFile.Create(FileName);
+  try
+    IgnoredUses := Ini.ReadString(SETTINGS_SECTION, CONF_IGNORED_USES, '');
+    if Rules <> nil then
+      Ini.ReadSectionValues(UNUSED_RULES_SECTION, Rules);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure CreateProjectConfigFile(const FileName: string);
+var
+  Lines: TStringList;
+begin
+  if FileExists(FileName) then
+    Exit;
+  Lines := TStringList.Create;
+  try
+    Lines.Add('; RFindUnit - configuracao deste projeto (soma-se a configuracao global)');
+    Lines.Add('; RFindUnit - settings of this project (added to the global settings)');
+    Lines.Add('');
+    Lines.Add('[' + SETTINGS_SECTION + ']');
+    Lines.Add('; Units nunca marcadas como nao utilizadas, separadas por virgula');
+    Lines.Add('; Units never reported as unused, comma separated');
+    Lines.Add(CONF_IGNORED_USES + '=');
+    Lines.Add('');
+    Lines.Add('[' + UNUSED_RULES_SECTION + ']');
+    Lines.Add('; texto no codigo=Unit considerada usada / text in the code=Unit counted as used');
+    Lines.Add('; .ToJSONObject=DataSet.Serialize');
+    Lines.SaveToFile(FileName);
+  finally
+    Lines.Free;
+  end;
 end;
 
 function MaxSearchResults: Integer;

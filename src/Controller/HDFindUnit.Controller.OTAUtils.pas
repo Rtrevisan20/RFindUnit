@@ -59,6 +59,8 @@ procedure GetLibraryPath(Paths: TStrings; PlatformName: string);
 
 function GetAllFilesFromProjectGroup: TDictionary<string, TFileInfo>;
 function GetProjectSearchPathsFromDproj: TStringList;
+// "<project>.rfindunit.ini" next to the open project ('' = no project).
+function GetProjectConfigFilePath: string;
 
 function GetWordAtCursor(DeltaCharPosition: Integer = 0): TStringPosition;
 
@@ -389,6 +391,28 @@ begin
   end;
 end;
 {$ENDIF}
+
+function GetProjectConfigFilePath: string;
+var
+  ProjectFile: string;
+begin
+  Result := '';
+  ProjectFile := '';
+  try
+{$IFDEF FPC}
+    if (LazarusIDE <> nil) and (LazarusIDE.ActiveProject <> nil) then
+      ProjectFile := LazarusIDE.ActiveProject.ProjectInfoFile;
+{$ELSE}
+    if GetCurrentProject <> nil then
+      ProjectFile := GetCurrentProject.FileName;
+{$ENDIF}
+  except
+    ProjectFile := '';
+  end;
+  // A project never saved has no folder yet.
+  if (ProjectFile <> '') and (ExtractFilePath(ProjectFile) <> '') then
+    Result := ChangeFileExt(ProjectFile, '.rfindunit.ini');
+end;
 
 {$IFNDEF FPC}
 procedure GetLibraryPath(Paths: TStrings; PlatformName: string);

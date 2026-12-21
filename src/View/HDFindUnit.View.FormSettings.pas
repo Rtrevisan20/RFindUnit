@@ -182,13 +182,21 @@ begin
 end;
 
 procedure TfrmSettings.btnCreateProjectConfigurationClick(Sender: TObject);
+var
+  FileName: string;
 begin
+  FileName := GetProjectConfigFilePath;
+  if FileName = '' then
+  begin
+    ShowMessage(Translation.GetSettingsNoProjectOpen);
+    Exit;
+  end;
+  CreateProjectConfigFile(FileName);
+  ProjectConfigFile := FileName;
 {$IFDEF FPC}
-  if (LazarusIDE <> nil) and (LazarusIDE.ActiveProject <> nil) then
-    ShowMessage(LazarusIDE.ActiveProject.MainFile.Filename);
+  OpenDocument(FileName);
 {$ELSE}
-  if GetCurrentProject <> nil then
-    ShowMessage(GetCurrentProject.FileName);
+  ShellExecute(Handle, nil, PChar(FileName), nil, nil, SW_SHOWNORMAL);
 {$ENDIF}
 end;
 
