@@ -47,6 +47,7 @@ type
     procedure MenuOpenForm(Sender: TObject);
     procedure MenuOrganizeUses(Sender: TObject);
     procedure MenuUnusedUses(Sender: TObject);
+    procedure MenuRemoveUnusedUses(Sender: TObject);
     procedure MenuSettings(Sender: TObject);
     procedure MenuImportMissingUnits(Sender: TObject);
     procedure GetUnusedUses(const Context: IOTAKeyContext; KeyCode: TShortCut; var BindingResult: TKeyBindingResult);
@@ -202,6 +203,7 @@ begin
   AddMenuItem(Translation.GetMenuSearchUnit, 'Ctrl+Shift+A', MenuOpenForm);
   AddMenuItem(Translation.GetMenuOrganizeUses, 'Ctrl+Shift+U', MenuOrganizeUses);
   AddMenuItem(Translation.GetMenuUnusedUses, 'Ctrl+Shift+L', MenuUnusedUses);
+  AddMenuItem(Translation.GetMenuRemoveUnusedUses, '', MenuRemoveUnusedUses);
   AddMenuItem(Translation.GetSettingsTitle, '', MenuSettings);
   AddMenuItem(Translation.GetMenuImportMissingUnits, 'Ctrl+Shift+I', MenuImportMissingUnits);
 
@@ -224,6 +226,12 @@ end;
 procedure TRFindUnitMain.MenuUnusedUses(Sender: TObject);
 begin
   DoUnusedUses;
+end;
+
+procedure TRFindUnitMain.MenuRemoveUnusedUses(Sender: TObject);
+begin
+  if FEnvControl <> nil then
+    FEnvControl.RemoveUnusedUses;
 end;
 
 procedure TRFindUnitMain.MenuImportMissingUnits(Sender: TObject);

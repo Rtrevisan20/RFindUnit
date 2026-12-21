@@ -68,6 +68,9 @@ type
     procedure SetEnvControl(EnvControl: IRFUEnvironmentController);
 
     function GetUnusedUsesAsString: string;
+    // Names of the units really unused (orange), never the grey/yellow
+    // "cannot verify" ones.
+    procedure GetRealUnusedNames(List: TStrings);
     function HasUnusedUses: Boolean;
     // False when the file could not be analysed (indexing not ready, file
     // not found, parse error): the empty result must not be read as
@@ -443,6 +446,18 @@ begin
   for Value in FUnusedUses.Values do
     if Value.UnusedType = uetUnused then
       Result := Result + Value.Name + ',';
+end;
+
+procedure TUnsedUsesProcessor.GetRealUnusedNames(List: TStrings);
+var
+  Value: TUsesUnit;
+begin
+  List.Clear;
+  if FUnusedUses = nil then
+    Exit;
+  for Value in FUnusedUses.Values do
+    if Value.UnusedType = uetUnused then
+      List.Add(Value.Name);
 end;
 
 function TUnsedUsesProcessor.HasUnusedUses: Boolean;

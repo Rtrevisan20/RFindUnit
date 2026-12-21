@@ -60,6 +60,10 @@ type
     function GetSettingsDCPDistributed: string;
     function GetSettingsSave: string;
     function GetSettingsCancel: string;
+    function GetRemoveUnusedSaveFirst: string;
+    function GetRemoveUnusedDone(Count: Integer): string;
+    function GetRemoveUnusedConfirm(const Units: string): string;
+    function GetMenuRemoveUnusedUses: string;
     function GetSettingsVerboseLog: string;
     function GetSettingsMaxResults: string;
     function GetSettingsMatchAlgorithm: string;

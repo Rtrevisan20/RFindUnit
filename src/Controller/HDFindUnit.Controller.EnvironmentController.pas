@@ -106,6 +106,9 @@ type
 
     procedure ImportMissingUnits(ShowNoImport: Boolean = true);
     procedure OrganizeUses;
+    // Analyses the active editor and, after confirmation, removes the units
+    // really unused (orange) from both uses clauses. Main thread only.
+    procedure RemoveUnusedUses;
 
     function AreDependenciasReady: Boolean;
   end;
@@ -113,9 +116,18 @@ type
 implementation
 { TEnvUpdateControl }
 
-{$IFDEF FPC}
 uses
-  Windows;
+  HDFindUnit.Model.UnusedUses,
+{$IFDEF FPC}
+  Windows,
+  Dialogs,
+  Controls;
+{$ELSE}
+  System.UITypes,
+  Vcl.Dialogs;
+{$ENDIF}
+
+{$IFDEF FPC}
 
 type
   // FPC 3.2.2 has no anonymous methods: the background scans run in this
@@ -762,6 +774,89 @@ begin
     FileEditor.OrganizeUsesInterface;
   finally
     FileEditor.Free;
+  end;
+end;
+
+procedure TEnvironmentController.RemoveUnusedUses;
+var
+  CurEditor: IOTASourceEditor;
+  FilePath: string;
+  Processor: TUnsedUsesProcessor;
+  Units: TStringList;
+  FileEditor: TSourceFileEditor;
+  I: Integer;
+begin
+  CurEditor := OtaGetCurrentSourceEditor;
+  if CurEditor = nil then
+    Exit;
+  FilePath := CurEditor.FileName;
+  if Trim(FilePath) = '' then
+    Exit;
+
+  // The analysis reads the saved file: with unsaved changes it could
+  // remove a unit the new code uses.
+  if CurEditor.Modified then
+  begin
+    TfrmMessage.ShowInfoToUser(Translation.GetRemoveUnusedSaveFirst);
+    Exit;
+  end;
+
+  if not AreDependenciasReady then
+  begin
+    ForceRunDependencies;
+    TfrmMessage.ShowInfoToUser(Translation.GetUnusedUsesIndexing);
+    Exit;
+  end;
+  if not IsFileIndexed(FilePath) then
+  begin
+    TfrmMessage.ShowInfoToUser(Translation.GetUnusedUsesNotIndexed);
+    Exit;
+  end;
+
+  Units := TStringList.Create;
+  try
+    Processor := TUnsedUsesProcessor.Create(FilePath);
+    try
+      Processor.SetEnvControl(Self);
+      Processor.Process;
+      if not Processor.Processed then
+      begin
+        TfrmMessage.ShowInfoToUser(Translation.GetUnusedUsesError(Processor.ErrorMessage));
+        Exit;
+      end;
+      Processor.GetRealUnusedNames(Units);
+    finally
+      Processor.Free;
+    end;
+
+    if Units.Count = 0 then
+    begin
+      TfrmMessage.ShowInfoToUser(Translation.GetUnusedUsesAllUsed);
+      Exit;
+    end;
+
+    Units.Sort;
+    if MessageDlg(Translation.GetRemoveUnusedConfirm(Units.CommaText), mtConfirmation,
+      [mbYes, mbNo], 0) <> mrYes then
+      Exit;
+
+    // The analysis reads the file on disk; the editor is the source of truth
+    // for the removal, re-parsed before each unit (positions change).
+    FileEditor := TSourceFileEditor.Create(CurEditor);
+    try
+      for I := 0 to Units.Count - 1 do
+      begin
+        FileEditor.Prepare;
+        FileEditor.RemoveUsesFromImplementation(Units[I]);
+        FileEditor.Prepare;
+        FileEditor.RemoveUsesFromInterface(Units[I]);
+      end;
+    finally
+      FileEditor.Free;
+    end;
+    TfrmMessage.ShowInfoToUser(Translation.GetRemoveUnusedDone(Units.Count));
+  finally
+    Units.Free;
   end;
 end;
 

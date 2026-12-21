@@ -47,6 +47,7 @@ type
     procedure RunOrganizeUses(Sender: TObject);
     procedure RunAutoImport(Sender: TObject);
     procedure RunUnusedUses(Sender: TObject);
+    procedure RunRemoveUnusedUses(Sender: TObject);
     procedure OnProjectBuildingFinished(Sender: TObject; BuildSuccessful: Boolean);
     function OnProjectOpened(Sender: TObject; AProject: TLazProject): TModalResult;
     procedure OnPendingImportTimer(Sender: TObject);
@@ -117,6 +118,19 @@ begin
   );
 
   RegisterIDEMenuCommand(RFUMenu, 'HDFindUnitUnusedUses', Translation.GetMenuUnusedUses,
+    nil, nil, Command);
+
+  // No default shortcut (destructive): assign one in Key Mappings if wanted.
+  Command := RegisterIDECommand(
+    Category,
+    'HDFindUnit.RemoveUnusedUses',
+    Translation.GetMenuRemoveUnusedUses,
+    VK_UNKNOWN,
+    [],
+    RFindUnitLazarusMain.RunRemoveUnusedUses
+  );
+
+  RegisterIDEMenuCommand(RFUMenu, 'HDFindUnitRemoveUnusedUses', Translation.GetMenuRemoveUnusedUses,
     nil, nil, Command);
 
   Command := RegisterIDECommand(
@@ -258,6 +272,12 @@ begin
     on E: Exception do
       Logger.Error('OnProjectOpened: %s', [E.Message]);
   end;
+end;
+
+procedure TRFindUnitLazarusMain.RunRemoveUnusedUses(Sender: TObject);
+begin
+  EnsureEnvControl;
+  FEnvControl.RemoveUnusedUses;
 end;
 
 procedure TRFindUnitLazarusMain.RunUnusedUses(Sender: TObject);

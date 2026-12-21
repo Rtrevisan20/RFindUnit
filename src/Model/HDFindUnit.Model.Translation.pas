@@ -70,6 +70,10 @@ type
 function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetSettingsSave: string; virtual; abstract;
     function GetSettingsCancel: string; virtual; abstract;
+    function GetRemoveUnusedSaveFirst: string; virtual; abstract;
+    function GetRemoveUnusedDone(Count: Integer): string; virtual; abstract;
+    function GetRemoveUnusedConfirm(const Units: string): string; virtual; abstract;
+    function GetMenuRemoveUnusedUses: string; virtual; abstract;
     function GetSettingsVerboseLog: string; virtual; abstract;
     function GetSettingsMaxResults: string; virtual; abstract;
     function GetSettingsMatchAlgorithm: string; virtual; abstract;
@@ -158,6 +162,10 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetSettingsDCPDistributed: string; override;
     function GetSettingsSave: string; override;
     function GetSettingsCancel: string; override;
+    function GetRemoveUnusedSaveFirst: string; override;
+    function GetRemoveUnusedDone(Count: Integer): string; override;
+    function GetRemoveUnusedConfirm(const Units: string): string; override;
+    function GetMenuRemoveUnusedUses: string; override;
     function GetSettingsVerboseLog: string; override;
     function GetSettingsMaxResults: string; override;
     function GetSettingsMatchAlgorithm: string; override;
@@ -246,6 +254,10 @@ function GetSettingsDCPDistributed: string; virtual; abstract;
     function GetSettingsDCPDistributed: string; override;
     function GetSettingsSave: string; override;
     function GetSettingsCancel: string; override;
+    function GetRemoveUnusedSaveFirst: string; override;
+    function GetRemoveUnusedDone(Count: Integer): string; override;
+    function GetRemoveUnusedConfirm(const Units: string): string; override;
+    function GetMenuRemoveUnusedUses: string; override;
     function GetSettingsVerboseLog: string; override;
     function GetSettingsMaxResults: string; override;
     function GetSettingsMatchAlgorithm: string; override;
@@ -536,6 +548,26 @@ end;
 function TTranslationPTBR.GetSettingsCancel: string;
 begin
   Result := 'Cancelar';
+end;
+
+function TTranslationPTBR.GetRemoveUnusedSaveFirst: string;
+begin
+  Result := 'Salve o arquivo antes de remover as uses não utilizadas (a análise usa o arquivo salvo).';
+end;
+
+function TTranslationPTBR.GetRemoveUnusedDone(Count: Integer): string;
+begin
+  Result := IntToStr(Count) + ' unit(s) removida(s) do uses.';
+end;
+
+function TTranslationPTBR.GetRemoveUnusedConfirm(const Units: string): string;
+begin
+  Result := 'Remover estas units não utilizadas do uses?' + sLineBreak + sLineBreak + Units;
+end;
+
+function TTranslationPTBR.GetMenuRemoveUnusedUses: string;
+begin
+  Result := 'Remover uses não utilizadas';
 end;
 
 function TTranslationPTBR.GetSettingsVerboseLog: string;
@@ -913,6 +945,26 @@ end;
 function TTranslationEN.GetSettingsCancel: string;
 begin
   Result := 'Cancel';
+end;
+
+function TTranslationEN.GetRemoveUnusedSaveFirst: string;
+begin
+  Result := 'Save the file before removing unused uses (the analysis reads the saved file).';
+end;
+
+function TTranslationEN.GetRemoveUnusedDone(Count: Integer): string;
+begin
+  Result := IntToStr(Count) + ' unit(s) removed from the uses clause.';
+end;
+
+function TTranslationEN.GetRemoveUnusedConfirm(const Units: string): string;
+begin
+  Result := 'Remove these unused units from the uses clause?' + sLineBreak + sLineBreak + Units;
+end;
+
+function TTranslationEN.GetMenuRemoveUnusedUses: string;
+begin
+  Result := 'Remove Unused Uses';
 end;
 
 function TTranslationEN.GetSettingsVerboseLog: string;

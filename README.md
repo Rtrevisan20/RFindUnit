@@ -17,6 +17,7 @@ O RFindUnit é um plugin para as IDEs **Delphi** e **Lazarus** que substitui a f
 | Find Unit | **Ctrl+Shift+A** | **Ctrl+Shift+A** | Busca inteligente de units para importação |
 | Organize Uses | **Ctrl+Shift+U** | **Ctrl+Shift+U** | Ordena e organiza a cláusula uses |
 | Unused Uses | **Ctrl+Shift+L** | **Ctrl+Shift+N** | Detecta units não utilizadas no código |
+| Remover uses não utilizadas | menu | menu | Remove (com confirmação) as units laranja do uses |
 | Importar Units Faltantes | **Ctrl+Shift+I** | **Ctrl+Shift+I** | Importa as units dos identificadores não encontrados |
 | Configurações | menu | **Ctrl+Shift+K** | Abre as configurações do plugin |
 | Auto Import | ao compilar | ao compilar | Importa units automaticamente quando o build falha (configurável) |
