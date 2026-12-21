@@ -462,7 +462,7 @@ var
 
   procedure IsThereToMuchResults;
   begin
-    if Return.Count >= MAX_RETURN_ITEMS then
+    if Return.Count >= MaxSearchResults then
       ToMuchResults := True;
   end;
 begin

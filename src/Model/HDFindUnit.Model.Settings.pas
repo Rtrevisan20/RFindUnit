@@ -29,6 +29,8 @@ type
     EnableUnusedUsesHighlight       : Boolean;
     BreakLineForNonDomainUses       : Boolean;
     Language                        : Integer;
+    VerboseLog : Boolean;
+    MaxResults : Integer;
   end;
 
   TSettings = class(TObject)
@@ -55,6 +57,8 @@ type
     function  GetEnableUnusedUsesHighlight          : Boolean;
     function  GetBreakLineForNonDomainUses          : Boolean;
     function  GetLanguage                           : Integer;
+    function  GetVerboseLog: Boolean;
+    function  GetMaxResults: Integer;
     procedure SetAutoImportEnabled                  (const Value: Boolean);
     procedure SetAutoImportValue                    (const Value: TStrings);
     procedure SetAlwaysUseInterfaceSection          (const Value: Boolean);
@@ -76,6 +80,8 @@ type
     procedure SetEnableUnusedUsesHighlight          (const Value: Boolean);
     procedure SetBreakLineForNonDomainUses          (const Value: Boolean);
     procedure SetLanguage                           (const Value: Integer);
+    procedure SetVerboseLog(const Value: Boolean);
+    procedure SetMaxResults(const Value: Integer);
   public
     constructor Create;
     destructor Destroy; override;
@@ -101,6 +107,8 @@ type
     property OrganizeUsesAfterAddingNewUsesUnit : Boolean read GetOrganizeUsesAfterAddingNewUsesUnit  write SetOrganizeUsesAfterAddingNewUsesUnit;
     property EnableUnusedUsesHighlight          : Boolean read GetEnableUnusedUsesHighlight           write SetEnableUnusedUsesHighlight;
     property Language                           : Integer read GetLanguage                            write SetLanguage;
+    property VerboseLog: Boolean read GetVerboseLog write SetVerboseLog;
+    property MaxResults: Integer read GetMaxResults write SetMaxResults;
     class function GetCacheSettings: TCacheSettings;
     class procedure ReloadSettings;
     class function SettingsFilePath: string;
@@ -109,9 +117,13 @@ type
 var
   GlobalSettings: TCacheSettings;
 
+// Max items in the Find Unit result list (setting, clamped to 20..5000).
+function MaxSearchResults: Integer;
+
 implementation
 
 uses
+  Log4Pascal,
   HDFindUnit.Model.Header,
   HDFindUnit.Utils;
 
@@ -139,6 +151,8 @@ const
   CONF_ALWAYSUSEINTERFACESECTION_ENABLED = 'ALWAYSUSEINTERFACESECTION_ENABLED';
   CONF_ORGANIZE_USES_AFTER_ADDING_NEW_USES_UNIT = 'ORGANIZE_USES_AFTER_ADDING_NEW_USES_UNIT';
   CONF_LANGUAGE = 'LANGUAGE';
+  CONF_VERBOSE_LOG = 'VERBOSE_LOG';
+  CONF_MAX_RESULTS = 'MAX_RESULTS';
 
 class function TSettings.GetCacheSettings: TCacheSettings;
 var
@@ -166,6 +180,8 @@ begin
     Result.EnableUnusedUsesHighlight        := Settings.EnableUnusedUsesHighlight;
     Result.BreakLineForNonDomainUses        := Settings.BreakLineForNonDomainUses;
     Result.Language                         := Settings.Language;
+    Result.VerboseLog := Settings.VerboseLog;
+    Result.MaxResults := Settings.MaxResults;
   finally
     Settings.Free;
   end;
@@ -294,9 +310,22 @@ begin
   Result := FIni.ReadBool(SETTINGS_SECTION, CONF_DEFAULT_SORT_MATCH, True);
 end;
 
+function MaxSearchResults: Integer;
+begin
+  Result := GlobalSettings.MaxResults;
+  if Result <= 0 then
+    Result := MAX_RETURN_ITEMS
+  else if Result < 20 then
+    Result := 20
+  else if Result > 5000 then
+    Result := 5000;
+end;
+
 class procedure TSettings.ReloadSettings;
 begin
   GlobalSettings := GetCacheSettings;
+  if Logger <> nil then
+    Logger.Verbose := GlobalSettings.VerboseLog;
 end;
 
 procedure TSettings.SetAlwaysUseInterfaceSection(const Value: Boolean);
@@ -408,6 +437,28 @@ end;
 procedure TSettings.SetUsesUnused(const Value: string);
 begin
   FIni.WriteString(SETTINGS_SECTION, CONF_IGNORED_USES, Value);
+  FIni.UpdateFile;
+end;
+
+function TSettings.GetMaxResults: Integer;
+begin
+  Result := FIni.ReadInteger(SETTINGS_SECTION, CONF_MAX_RESULTS, 200);
+end;
+
+procedure TSettings.SetMaxResults(const Value: Integer);
+begin
+  FIni.WriteInteger(SETTINGS_SECTION, CONF_MAX_RESULTS, Value);
+  FIni.UpdateFile;
+end;
+
+function TSettings.GetVerboseLog: Boolean;
+begin
+  Result := FIni.ReadBool(SETTINGS_SECTION, CONF_VERBOSE_LOG, False);
+end;
+
+procedure TSettings.SetVerboseLog(const Value: Boolean);
+begin
+  FIni.WriteBool(SETTINGS_SECTION, CONF_VERBOSE_LOG, Value);
   FIni.UpdateFile;
 end;
 

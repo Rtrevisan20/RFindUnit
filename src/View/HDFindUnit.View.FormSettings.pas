@@ -84,6 +84,9 @@ type
     chbEnableHighlight: TCheckBox;
     lblLanguage: TLabel;
     cbbLanguage: TComboBox;
+    chkVerboseLog: TCheckBox;
+    lblMaxResults: TLabel;
+    edtMaxResults: TEdit;
     pnlButtons: TPanel;
     btnSave: TButton;
     btnCancel: TButton;
@@ -157,6 +160,10 @@ begin
   FSettings.EnableUnusedUsesHighlight := chbEnableHighlight.Checked;
   FSettings.BreakLineForNonDomainUses := not chbDontBreakLineForNonNameSpaceUnits.Checked;
   FSettings.Language := cbbLanguage.ItemIndex;
+  FSettings.VerboseLog := chkVerboseLog.Checked;
+  BreakAt := StrToIntDef(Trim(edtMaxResults.Text), -1);
+  if (BreakAt >= 20) and (BreakAt <= 5000) then
+    FSettings.MaxResults := BreakAt;
 
   InsertDataSetInAutoImport;
 end;
@@ -220,6 +227,8 @@ begin
   chbEnableHighlight.Checked := FSettings.EnableUnusedUsesHighlight;
   chbDontBreakLineForNonNameSpaceUnits.Checked := not FSettings.BreakLineForNonDomainUses;
   cbbLanguage.ItemIndex := FSettings.Language;
+  chkVerboseLog.Checked := FSettings.VerboseLog;
+  edtMaxResults.Text := IntToStr(FSettings.MaxResults);
 
   if FSettings.UseDefaultSearchMatch then
     grpSearchAlgorithm.ItemIndex := 0
@@ -291,6 +300,8 @@ begin
   chkMemorize.Caption := Translation.GetSettingsRememberChoices;
   chkOrganizeUses.Caption := Translation.GetSettingsOrganizeUses;
   btnSave.Caption := Translation.GetSettingsSave;
+  chkVerboseLog.Caption := Translation.GetSettingsVerboseLog;
+  lblMaxResults.Caption := Translation.GetSettingsMaxResults;
   btnCancel.Caption := Translation.GetSettingsCancel;
 
   ConfigurePages;

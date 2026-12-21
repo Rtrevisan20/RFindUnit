@@ -60,6 +60,8 @@ type
     function GetSettingsDCPDistributed: string;
     function GetSettingsSave: string;
     function GetSettingsCancel: string;
+    function GetSettingsVerboseLog: string;
+    function GetSettingsMaxResults: string;
     function GetSettingsMatchAlgorithm: string;
     function GetSettingsRememberChoices: string;
     function GetSettingsOrganizeUses: string;

@@ -268,6 +268,29 @@ object frmSettings: TfrmSettings
             TabOrder = 8
           end
         end
+        object chkVerboseLog: TCheckBox
+          Left = 324
+          Top = 150
+          Width = 350
+          Height = 17
+          Caption = 'Log detalhado'
+          TabOrder = 6
+        end
+        object lblMaxResults: TLabel
+          Left = 483
+          Top = 333
+          Width = 110
+          Height = 13
+          Caption = 'Max. de resultados:'
+        end
+        object edtMaxResults: TEdit
+          Left = 483
+          Top = 347
+          Width = 60
+          Height = 21
+          NumbersOnly = True
+          TabOrder = 7
+        end
         object btnCreateProjectConfiguration: TButton
           Left = 483
           Top = 345

@@ -38,6 +38,7 @@ type
 implementation
 
 uses
+  HDFindUnit.Model.Settings,
   SysUtils;
 
 { TSearchString }
@@ -147,7 +148,7 @@ begin
         end;
 
         GetMatchesOnItem(Item, SearchList, ItensFound, Result);
-        if ItensFound >= MAX_RETURN_ITEMS then
+        if ItensFound >= MaxSearchResults then
           Exit;
       end;
     finally
@@ -173,7 +174,7 @@ begin
     begin
       Output.Add(Item.OriginUnitName + '.' + List[iString] + Sufix);
       Inc(ItensFound);
-      if ItensFound > MAX_RETURN_ITEMS then
+      if ItensFound > MaxSearchResults then
         Exit;
     end;
   end;
@@ -186,7 +187,7 @@ begin
   for ListType := Low(TListType) to High(TListType) do
   begin
     GetMatcherOnItemListType(Item, SearchString, Item.GetListFromType(ListType), strListTypeDescription[ListType], ItensFound, Output);
-    if ItensFound >= MAX_RETURN_ITEMS then
+    if ItensFound >= MaxSearchResults then
       Exit;
   end;
 end;

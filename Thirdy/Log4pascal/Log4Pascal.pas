@@ -21,6 +21,7 @@ type
     FIsInit: Boolean;
     FOutFile: TextFile;
     FQuietMode: Boolean;
+    FVerbose: Boolean;
     FQuietTypes: set of TLogTypes;
     procedure Initialize;
     procedure CreateFoldersIfNecessary;
@@ -31,6 +32,9 @@ type
     destructor Destroy; override;
 
     property FileName: string read FFileName;
+    // Debug messages are written only when Verbose is on (setting "Log
+    // detalhado") or, on Delphi, when running under a debugger.
+    property Verbose: Boolean read FVerbose write FVerbose;
 
     procedure SetQuietMode;
     procedure DisableTraceLog;
@@ -138,12 +142,17 @@ end;
 
 procedure TLogger.Debug(const Msg: string);
 begin
-  {$IFNDEF FPC}
-  {$WARN SYMBOL_PLATFORM OFF}
-  if DebugHook = 0 then
+  if not FVerbose then
+  begin
+    {$IFDEF FPC}
     Exit;
-  {$WARN SYMBOL_PLATFORM ON}
-  {$ENDIF}
+    {$ELSE}
+    {$WARN SYMBOL_PLATFORM OFF}
+    if DebugHook = 0 then
+      Exit;
+    {$WARN SYMBOL_PLATFORM ON}
+    {$ENDIF}
+  end;
 
   if not (ltDebug in FQuietTypes) then
     Self.Write(Format(FORMAT_LOG, [PREFIX_DEBUG, Msg]));
