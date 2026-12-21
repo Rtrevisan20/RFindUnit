@@ -141,6 +141,17 @@ begin
   end;
 end;
 
+function UsageBonus(const Item: string; MaxBonus, PerUse: Integer): Integer;
+var
+  UnitName, ClassName: string;
+begin
+  // Units the user picked before win ties (and close calls) in the ranking.
+  GetUnitFromSearchSelection(Item, UnitName, ClassName);
+  Result := TSettings.RecentUnitScore(UnitName) * PerUse;
+  if Result > MaxBonus then
+    Result := MaxBonus;
+end;
+
 procedure TResultImportanceCalculator.Process;
 var
   iItem: Integer;
@@ -154,6 +165,12 @@ begin
   for iItem := 0 to FResult.Count -1 do
   begin
     CurPoints := GetPointsForItem(FResult[iItem]);
+    // Default match: tiers are 1000/100 apart, so up to 90 points only
+    // reorders items of the same tier. Levenshtein: up to 2 edits.
+    if GlobalSettings.UseDefaultSearchMatch then
+      Inc(CurPoints, UsageBonus(FResult[iItem], 90, 15))
+    else
+      Inc(CurPoints, UsageBonus(FResult[iItem], 2, 1));
     if CurPoints > MostImportantItemPoints then
     begin
       MostImportantItemPoints := CurPoints;

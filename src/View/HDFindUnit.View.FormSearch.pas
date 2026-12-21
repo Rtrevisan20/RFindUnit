@@ -227,7 +227,10 @@ begin
     FFileEditor.AddUsesToImplementation(SelectedUnit);
 
   if GlobalSettings.StoreChoices then
+  begin
     FEnvControl.AutoImport.SetMemorizedUnit(SelectedClass, SelectedUnit);
+    TSettings.RegisterUnitUse(SelectedUnit);
+  end;
 
   Close;
 end;

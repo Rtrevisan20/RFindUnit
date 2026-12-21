@@ -112,6 +112,10 @@ type
     class function GetCacheSettings: TCacheSettings;
     class procedure ReloadSettings;
     class function SettingsFilePath: string;
+    // Units chosen in the Find Unit: each choice counts, and the most used
+    // ones win ties in the result ranking (separated by IDE).
+    class function RecentUnitScore(const UnitName: string): Integer;
+    class procedure RegisterUnitUse(const UnitName: string);
   end;
 
 var
@@ -125,7 +129,8 @@ implementation
 uses
   Log4Pascal,
   HDFindUnit.Model.Header,
-  HDFindUnit.Utils;
+  HDFindUnit.Utils,
+  SysUtils;
 
 const
   SETTINGS_SECTION                  = 'SETTINGS';
@@ -153,6 +158,72 @@ const
   CONF_LANGUAGE = 'LANGUAGE';
   CONF_VERBOSE_LOG = 'VERBOSE_LOG';
   CONF_MAX_RESULTS = 'MAX_RESULTS';
+  RECENT_UNITS_SECTION = {$IFDEF FPC}'RECENTUNITS_LAZARUS'{$ELSE}'RECENTUNITS'{$ENDIF};
+  RECENT_UNITS_MAX = 300;
+
+var
+  GRecentUnits: TStringList = nil; // UNITNAME=count, loaded on first use
+
+procedure LoadRecentUnits;
+var
+  Ini: TIniFile;
+begin
+  if GRecentUnits <> nil then
+    Exit;
+  GRecentUnits := TStringList.Create;
+  Ini := TIniFile.Create(TSettings.SettingsFilePath);
+  try
+    Ini.ReadSectionValues(RECENT_UNITS_SECTION, GRecentUnits);
+  finally
+    Ini.Free;
+  end;
+end;
+
+class function TSettings.RecentUnitScore(const UnitName: string): Integer;
+begin
+  LoadRecentUnits;
+  Result := StrToIntDef(GRecentUnits.Values[UpperCase(UnitName)], 0);
+end;
+
+class procedure TSettings.RegisterUnitUse(const UnitName: string);
+var
+  Ini: TIniFile;
+  Key: string;
+  I, Lowest, LowestIdx, Count: Integer;
+begin
+  if Trim(UnitName) = '' then
+    Exit;
+  LoadRecentUnits;
+  Key := UpperCase(Trim(UnitName));
+  Count := StrToIntDef(GRecentUnits.Values[Key], 0) + 1;
+  GRecentUnits.Values[Key] := IntToStr(Count);
+
+  Ini := TIniFile.Create(SettingsFilePath);
+  try
+    // Keep the list small: drop the least used entry.
+    if GRecentUnits.Count > RECENT_UNITS_MAX then
+    begin
+      LowestIdx := -1;
+      Lowest := MaxInt;
+      for I := 0 to GRecentUnits.Count - 1 do
+        if (GRecentUnits.Names[I] <> Key)
+          and (StrToIntDef(GRecentUnits.ValueFromIndex[I], 0) < Lowest) then
+        begin
+          Lowest := StrToIntDef(GRecentUnits.ValueFromIndex[I], 0);
+          LowestIdx := I;
+        end;
+      if LowestIdx >= 0 then
+      begin
+        Ini.DeleteKey(RECENT_UNITS_SECTION, GRecentUnits.Names[LowestIdx]);
+        GRecentUnits.Delete(LowestIdx);
+      end;
+    end;
+    Ini.WriteInteger(RECENT_UNITS_SECTION, Key, Count);
+    Ini.UpdateFile;
+  finally
+    Ini.Free;
+  end;
+end;
 
 class function TSettings.GetCacheSettings: TCacheSettings;
 var
@@ -485,5 +556,10 @@ begin
   FIni.WriteBool(SETTINGS_SECTION, CONF_GROUP_NONNAMESPACE_UNITS, Value);
   FIni.UpdateFile;
 end;
+
+initialization
+
+finalization
+  GRecentUnits.Free;
 
 end.
