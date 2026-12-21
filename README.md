@@ -2,7 +2,7 @@
 
 > **Fork do projeto [RFindUnit](https://github.com/rfrezino/RFindUnit) de Rodrigo Farias Rezino**, com correções de bugs, novas funcionalidades e reestruturação do código.
 
-O RFindUnit é um plugin para o IDE Delphi que substitui a funcionalidade nativa "Find Unit" (Ctrl+Shift+A), que é conhecida por ser lenta e instável.
+O RFindUnit é um plugin para as IDEs **Delphi** e **Lazarus** que substitui a funcionalidade nativa "Find Unit" (Ctrl+Shift+A), conhecida por ser lenta e instável. O mesmo código-fonte compila nas duas IDEs (`{$IFDEF FPC}` onde há diferença).
 
 **Repositório original:** https://github.com/rfrezino/RFindUnit
 
@@ -12,12 +12,16 @@ O RFindUnit é um plugin para o IDE Delphi que substitui a funcionalidade nativa
 
 ## Funcionalidades
 
-| Atalho           | Função        | Descrição                                    |
-| ---------------- | ------------- | -------------------------------------------- |
-| **Ctrl+Shift+A** | Find Unit     | Busca inteligente de units para importação   |
-| **Ctrl+Shift+U** | Organize Uses | Ordena e organiza a cláusula uses            |
-| **Ctrl+Shift+L** | Unused Uses   | Detecta units não utilizadas no código       |
-| **Ctrl+Space**   | Auto Import   | Importa units automaticamente (configurável) |
+| Função | Delphi | Lazarus | Descrição |
+| --- | --- | --- | --- |
+| Find Unit | **Ctrl+Shift+A** | **Ctrl+Shift+A** | Busca inteligente de units para importação |
+| Organize Uses | **Ctrl+Shift+U** | **Ctrl+Shift+U** | Ordena e organiza a cláusula uses |
+| Unused Uses | **Ctrl+Shift+L** | **Ctrl+Shift+N** | Detecta units não utilizadas no código |
+| Importar Units Faltantes | **Ctrl+Shift+I** | **Ctrl+Shift+I** | Importa as units dos identificadores não encontrados |
+| Configurações | menu | **Ctrl+Shift+K** | Abre as configurações do plugin |
+| Auto Import | ao compilar | ao compilar | Importa units automaticamente quando o build falha (configurável) |
+
+Todos os comandos também ficam no menu **Tools → RFindUnit**. No Lazarus os atalhos podem ser trocados em *Tools → Options → Editor → Key Mappings* (categoria "RFindUnit"). No Lazarus o Unused Uses usa **N** porque Ctrl+Shift+L já é "Local Variables" da IDE.
 
 ### Find Unit (Ctrl+Shift+A)
 
@@ -37,7 +41,7 @@ Ordena e organiza a cláusula uses com várias opções:
 
 ![Organize Uses](https://github.com/Rtrevisan20/RFindUnit/blob/master/Resources/organizeAfter.png)
 
-### Unused Uses (Ctrl+Shift+L)
+### Unused Uses (Ctrl+Shift+L no Delphi, Ctrl+Shift+N no Lazarus)
 
 Detecta e destaca units que estão no bloco uses mas não são utilizadas no código.
 
@@ -53,9 +57,9 @@ O check no gutter (unit sem uses não utilizadas) é renderizado com **SVG** (co
 
 ![Unused Uses](https://github.com/Rtrevisan20/RFindUnit/blob/master/Resources/CheckedAndNotOk.png)
 
-### Auto Import (Ctrl+Space)
+### Auto Import
 
-Importa units automaticamente quando o código referencia classes/procedimentos de units não importadas. Pode ser habilitado/desabilitado nas configurações.
+Quando um build falha com "identificador não encontrado", o plugin procura no índice qual unit declara o identificador e a adiciona ao uses. Se apenas uma unit declara o identificador, ela é importada e memorizada; se houver mais de uma, nada é feito (use o Ctrl+Shift+A para escolher). Habilite em *Configurações → Importação Automática*. As escolhas memorizadas ficam separadas por IDE (no Delphi `System.DateUtils`, no Lazarus `DateUtils`).
 
 ### Internacionalização (i18n)
 
@@ -118,8 +122,8 @@ O projeto segue arquitetura **MVC** com prefixo **HD** nas units:
 ```
 src/
   Model/          - Lógica de negócio (20 units)
-  View/           - Interface do usuário (4 units + 3 dfm)
-  Controller/     - Controle e orquestração (5 units)
+  View/           - Interface do usuário (4 units + dfm/lfm)
+  Controller/     - Controle e orquestração (Delphi: ToolsAPI; Lazarus: IDEIntf)
   Utils/          - Funções auxiliares (1 unit)
 ```
 
@@ -127,14 +131,35 @@ src/
 
 ## Instalação
 
-**Requisito:** Delphi Berlin ou superior (Tokyo testado)
+Baixe o [repositório](https://github.com/Rtrevisan20/RFindUnit/archive/master.zip) ou clone:
 
-1. Baixe o [repositório](https://github.com/Rtrevisan20/RFindUnit/archive/main.zip) ou clone:
-   ```
-   git clone https://github.com/Rtrevisan20/RFindUnit.git
-   ```
-2. Abra `Packages/DelphiTokyo/RFindUnit.dproj` no Delphi
-3. Clique com o botão direito no projeto → **Install**
+```
+git clone https://github.com/Rtrevisan20/RFindUnit.git
+```
+
+### Delphi
+
+**Requisito:** Delphi 10.1 Berlin ou superior (testado no Delphi 12.3)
+
+1. Abra `Packages/Delphi/RFindUnit.dproj` no Delphi
+2. Clique com o botão direito no projeto → **Install**
+
+### Lazarus
+
+**Requisito:** Lazarus 3.x ou superior com FPC 3.2.2 (testado no Lazarus 4.x, Windows)
+
+1. *Package → Open Package File (.lpk)* → `Packages/Lazarus/HDFindUnit.Lazarus.lpk`
+2. **Compile** e depois **Use → Install**
+3. Confirme a reconstrução da IDE
+
+Ou pela linha de comando, com a IDE fechada:
+
+```
+lazbuild --add-package Packages\Lazarus\HDFindUnit.Lazarus.lpk
+lazbuild --build-ide=
+```
+
+As configurações ficam em `%APPDATA%\DelphiFindUnit\memoryconfig.ini`, compartilhado pelas duas IDEs.
 
 ---
 
@@ -142,8 +167,7 @@ src/
 
 - [DelphiAST](https://github.com/RomanYankovsky/DelphiAST) — Parser de código Delphi
 - [Log4Pascal](https://github.com/martinusso/log4pascal) — Sistema de logging
-- [DCU32INT](https://github.com/rfrezino/DCU32INT) — Descompilador DCU
-- [SVG-Ekot](https://github.com/ekot1/DelphiSVG) — Renderização de ícones SVG (units renomeadas com prefixo `RFU` para evitar conflito de packages)
+- [SVG-Ekot](https://github.com/ekot1/DelphiSVG) — Renderização de ícones SVG (compila no Delphi e no FPC)
 
 ---
 
