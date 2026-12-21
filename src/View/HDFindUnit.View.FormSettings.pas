@@ -191,6 +191,17 @@ var
   Values: array[0..3] of string;
   Lbl: TLabel;
   I: Integer;
+
+  // Runtime controls are not scaled with the form (HiDPI).
+  function S(Value: Integer): Integer;
+  begin
+{$IF CompilerVersion >= 34}
+    Result := ScaleValue(Value);
+{$ELSE}
+    Result := MulDiv(Value, Screen.PixelsPerInch, 96);
+{$IFEND}
+  end;
+
 begin
   Caps[0] := Translation.GetMenuSearchUnit;
   Caps[1] := Translation.GetMenuOrganizeUses;
@@ -207,19 +218,19 @@ begin
 
   Lbl := TLabel.Create(Self);
   Lbl.Parent := Page;
-  Lbl.SetBounds(16, 12, 400, 15);
+  Lbl.SetBounds(S(16), S(12), S(400), S(15));
   Lbl.Caption := Translation.GetSettingsShortcutsDelphi;
 
   for I := 0 to 3 do
   begin
     Lbl := TLabel.Create(Self);
     Lbl.Parent := Page;
-    Lbl.SetBounds(16, 44 + I * 34, 200, 15);
+    Lbl.SetBounds(S(16), S(44 + I * 34), S(200), S(15));
     Lbl.Caption := Caps[I];
 
     FHotKeys[I] := THotKey.Create(Self);
     FHotKeys[I].Parent := Page;
-    FHotKeys[I].SetBounds(230, 40 + I * 34, 160, 22);
+    FHotKeys[I].SetBounds(S(230), S(40 + I * 34), S(160), S(22));
     FHotKeys[I].Modifiers := [hkCtrl, hkShift];
     FHotKeys[I].HotKey := TextToShortCut(Values[I]);
   end;

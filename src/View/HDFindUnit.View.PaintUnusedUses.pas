@@ -107,7 +107,38 @@ type
 implementation
 
 uses
-  HDFindUnit.Model.Settings;
+  HDFindUnit.Model.Settings,
+  Vcl.Forms,
+  Winapi.Windows;
+
+type
+  TGetDpiForWindow = function(hwnd: HWND): UINT; stdcall;
+
+var
+  GGetDpiForWindow: TGetDpiForWindow = nil;
+  GGetDpiLoaded: Boolean = False;
+
+// Size of the status icon (24 px at 96 DPI) for the monitor of the editor
+// window: GetDpiForWindow (Windows 10 1607+) loaded dynamically, the screen
+// DPI otherwise.
+function StatusIconSize(DC: HDC): Single;
+var
+  Dpi: Integer;
+  Wnd: HWND;
+begin
+  if not GGetDpiLoaded then
+  begin
+    GGetDpiLoaded := True;
+    @GGetDpiForWindow := GetProcAddress(GetModuleHandle(user32), 'GetDpiForWindow');
+  end;
+  Dpi := 0;
+  Wnd := WindowFromDC(DC);
+  if Assigned(GGetDpiForWindow) and (Wnd <> 0) then
+    Dpi := GGetDpiForWindow(Wnd);
+  if Dpi <= 0 then
+    Dpi := Screen.PixelsPerInch;
+  Result := 24 * Dpi / 96;
+end;
 
 { TRfPaintUnsuedUses }
 
@@ -252,7 +283,7 @@ begin
     begin
       if TFindUnitImageRepository.GetHourGlassSVG <> nil then
         TFindUnitImageRepository.GetHourGlassSVG.PaintTo(Canvas.Handle,
-          MakeRect(Single(LineRect.Left), Single(LineRect.Top), 24, 24), nil, 0)
+          MakeRect(Single(LineRect.Left), Single(LineRect.Top), StatusIconSize(Canvas.Handle), StatusIconSize(Canvas.Handle)), nil, 0)
       else
         Canvas.Draw(LineRect.Left, LineRect.Top, HourGlass);
       Exit;
@@ -260,7 +291,7 @@ begin
     else if (FProcessed = uspComplete) and (not HasRealUnused) then
     begin
       TFindUnitImageRepository.GetCheckOkSVG.PaintTo(Canvas.Handle,
-        MakeRect(Single(LineRect.Left), Single(LineRect.Top), 24, 24), nil, 0);
+        MakeRect(Single(LineRect.Left), Single(LineRect.Top), StatusIconSize(Canvas.Handle), StatusIconSize(Canvas.Handle)), nil, 0);
       Exit;
     end;
   end;
@@ -279,7 +310,7 @@ begin
       // make the warning icon, the same rule as the Ctrl+Shift+L message.
       if (FProcessed = uspComplete) and HasRealUnused then
         TFindUnitImageRepository.GetCheckWarningsSVG.PaintTo(Canvas.Handle,
-          MakeRect(Single(LineRect.Left), Single(LineRect.Top), 24, 24), nil, 0)
+          MakeRect(Single(LineRect.Left), Single(LineRect.Top), StatusIconSize(Canvas.Handle), StatusIconSize(Canvas.Handle)), nil, 0)
     end;
 
     Line := string(LineText);

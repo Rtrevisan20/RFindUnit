@@ -58,12 +58,35 @@ uses
   Log4Pascal;
 
 const
-  MARGIN_PADING   = 5;
-  COORNER_MARGIN  = 10;
+  BASE_MARGIN_PADING  = 5;
+  BASE_COORNER_MARGIN = 10;
+  BASE_LINE_HEIGHT    = 30;
   FONT_NAME       = 'Courier New';
   FONT_SIZE       = 13;
   FONT_COLOR      = $000146A5;
   BRUSH_COLOR     = $00CCE6FF;
+
+// Sizes in pixels at 96 DPI, scaled to the screen DPI (HiDPI). The font is
+// set in points and scales by itself.
+function DpiScale(Value: Integer): Integer;
+begin
+  Result := (Value * Screen.PixelsPerInch + 48) div 96;
+end;
+
+function MARGIN_PADING: Integer;
+begin
+  Result := DpiScale(BASE_MARGIN_PADING);
+end;
+
+function COORNER_MARGIN: Integer;
+begin
+  Result := DpiScale(BASE_COORNER_MARGIN);
+end;
+
+function LINE_HEIGHT: Integer;
+begin
+  Result := DpiScale(BASE_LINE_HEIGHT);
+end;
 
 {$IFDEF FPC}
 {$R *.lfm}
@@ -107,7 +130,7 @@ begin
   OpenRect  := GetPosition;
   TextSize  := GetTextWidth;
   Top       := OpenRect.Top + CurTop;
-  CurTop    := CurTop + 30;
+  CurTop    := CurTop + LINE_HEIGHT;
   if OpenRect.Left <> OpenRect.Right then
    begin
     Width := TextSize.cx + COORNER_MARGIN * 2 + MARGIN_PADING;
@@ -178,7 +201,7 @@ end;
 procedure TfrmMessage.FormClose(Sender: TObject; var Action: TCloseAction);
 begin
   Action := caFree;
-  CurTop := CurTop - 30;
+  CurTop := CurTop - LINE_HEIGHT;
 end;
 
 procedure TfrmMessage.FormCreate(Sender: TObject);
@@ -267,7 +290,7 @@ begin
       GlassCanvas.Pen.Color   := $004080FF;
       GlassCanvas.Brush.Color := $00CCE6FF;
       GlassCanvas.Rectangle(COORNER_MARGIN, 0,
-          TextSize.cx + COORNER_MARGIN + MARGIN_PADING + MARGIN_PADING, 30, 240);
+          TextSize.cx + COORNER_MARGIN + MARGIN_PADING + MARGIN_PADING, LINE_HEIGHT, 240);
 
       GlassCanvas.GlowTextOutBackColor(COORNER_MARGIN + MARGIN_PADING, MARGIN_PADING, 0,
             FTexto, clBlack, taLeftJustify, 10, 255);
