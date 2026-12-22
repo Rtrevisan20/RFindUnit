@@ -118,6 +118,10 @@ type
     procedure FilterItem(const SearchString: string);
 
     procedure ShowTextOnScreen(Text: string);
+{$IFNDEF FPC}
+  protected
+    procedure DoShow; override;
+{$ENDIF}
   end;
 
 var
@@ -519,6 +523,14 @@ begin
   frmFindUnit := nil;
 end;
 
+{$IFNDEF FPC}
+procedure TfrmFindUnit.DoShow;
+begin
+  inherited;
+  FixIDEThemeOnShow(Self);
+end;
+{$ENDIF}
+
 procedure TfrmFindUnit.FormCreate(Sender: TObject);
 begin
   Caption := Translation.GetFormSearchTitle + ' - ' + VERSION_STR;
@@ -533,11 +545,12 @@ begin
 {$IFDEF FPC}
   btnConfig.Caption := Translation.GetSettingsTitle;
 {$ENDIF}
-{$IFNDEF FPC}
-{$ENDIF}
   chkSearchLibraryPath.Caption := Translation.GetFormSearchSearchLibraryPath;
   chkSearchProjectFiles.Caption := Translation.GetFormSearchSearchProject;
   ConfigureForm;
+{$IFNDEF FPC}
+  ApplyIDETheme(Self);
+{$ENDIF}
 end;
 
 procedure TfrmFindUnit.FormShow(Sender: TObject);
@@ -686,5 +699,8 @@ end;
 
 initialization
   LoadInitialConfigs;
+{$IFNDEF FPC}
+  RegisterIDEThemeForm(TfrmFindUnit);
+{$ENDIF}
 
 end.

@@ -1,15 +1,15 @@
 object frmSettings: TfrmSettings
   Left = 0
   Top = 0
-  BorderStyle = bsSizeToolWin
+  BorderStyle = bsDialog
   Caption = 'Configura'#231#245'es'
-  ClientHeight = 478
-  ClientWidth = 691
+  ClientHeight = 545
+  ClientWidth = 736
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
   Font.Height = -11
-  Font.Name = 'Tahoma'
+  Font.Name = 'Segoe UI'
   Font.Style = []
   Position = poOwnerFormCenter
   OnClose = FormClose
@@ -19,12 +19,11 @@ object frmSettings: TfrmSettings
   object pgcMain: TPageControl
     Left = 0
     Top = 0
-    Width = 691
-    Height = 437
+    Width = 736
+    Height = 504
     ActivePage = tsGeneral
     Align = alClient
     TabOrder = 0
-    StyleName = 'Windows'
     OnChange = pgcMainChange
     object tsGeneral: TTabSheet
       Caption = 'Geral'
@@ -32,130 +31,139 @@ object frmSettings: TfrmSettings
       object grpGeneralSettings: TGroupBox
         Left = 0
         Top = 0
-        Width = 683
-        Height = 409
+        Width = 728
+        Height = 476
         Align = alClient
         Caption = 'Configura'#231#245'es'
         TabOrder = 0
-        ExplicitTop = -2
         object lblLinkRepoOriginal: TLabel
-          Left = 15
-          Top = 391
-          Width = 181
+          Left = 8
+          Top = 457
+          Width = 197
           Height = 13
           Cursor = crHandPoint
           Caption = 'https://github.com/rfrezino/RFindUnit'
-          Font.Charset = DEFAULT_CHARSET
-          Font.Color = clBlue
-          Font.Height = -11
-          Font.Name = 'Tahoma'
-          Font.Style = [fsItalic, fsUnderline]
-          ParentFont = False
           OnClick = lblLinkRepoOriginalClick
         end
         object Label1: TLabel
-          Left = 15
-          Top = 376
-          Width = 91
+          Left = 8
+          Top = 440
+          Width = 103
           Height = 13
           Caption = 'Reposit'#243'rio original'
+          Font.Charset = DEFAULT_CHARSET
+          Font.Color = clWindowText
+          Font.Height = -11
+          Font.Name = 'Segoe UI'
+          Font.Style = []
+          ParentFont = False
         end
         object Label10: TLabel
-          Left = 318
-          Top = 376
-          Width = 76
+          Left = 350
+          Top = 440
+          Width = 84
           Height = 13
           Caption = 'Reposit'#243'rio fork'
+          Font.Charset = DEFAULT_CHARSET
+          Font.Color = clWindowText
+          Font.Height = -11
+          Font.Name = 'Segoe UI'
+          Font.Style = []
+          ParentFont = False
         end
         object lblLinkRepoFork: TLabel
-          Left = 318
-          Top = 391
-          Width = 202
+          Left = 350
+          Top = 457
+          Width = 216
           Height = 13
           Cursor = crHandPoint
           Caption = 'https://github.com/Rtrevisan20/RFindUnit'
-          Font.Charset = DEFAULT_CHARSET
-          Font.Color = clBlue
-          Font.Height = -11
-          Font.Name = 'Tahoma'
-          Font.Style = [fsItalic, fsUnderline]
-          ParentFont = False
           OnClick = lblLinkRepoOriginalClick
         end
         object grpShotCuts: TGroupBox
-          Left = 15
+          Left = 8
           Top = 20
-          Width = 297
-          Height = 77
+          Width = 336
+          Height = 98
           Caption = 'Atalhos'
           TabOrder = 0
           object chkMemorize: TCheckBox
             Left = 12
-            Top = 13
-            Width = 274
+            Top = 20
+            Width = 309
             Height = 28
             Caption = 
               'Armazene op'#231#245'es para usar na importa'#231#227'o autom'#225'tica (Ctrl + Shift' +
               ' + I)'
             Checked = True
+            Font.Charset = DEFAULT_CHARSET
+            Font.Color = clWindowText
+            Font.Height = -11
+            Font.Name = 'Segoe UI'
+            Font.Style = []
+            ParentFont = False
             State = cbChecked
             TabOrder = 0
             WordWrap = True
           end
           object chkOrganizeUses: TCheckBox
             Left = 12
-            Top = 46
-            Width = 194
+            Top = 53
+            Width = 309
             Height = 17
             Caption = 'Organizar uses (Ctrl + Shift + U)'
             TabOrder = 1
           end
         end
         object grpUsesOrganization: TGroupBox
-          Left = 15
-          Top = 108
-          Width = 297
-          Height = 261
+          Left = 8
+          Top = 122
+          Width = 336
+          Height = 310
           Caption = 'Organiza'#231#227'o das Uses'
           TabOrder = 1
           object lblBreakLineAt: TLabel
-            Left = 15
-            Top = 199
-            Width = 130
+            Left = 8
+            Top = 276
+            Width = 142
             Height = 13
             Caption = 'Quebra de linha na posi'#231#227'o'
+            WordWrap = True
           end
           object chkAlwaysImportToInterfaceSection: TCheckBox
-            Left = 15
-            Top = 42
-            Width = 229
-            Height = 17
+            Left = 8
+            Top = 50
+            Width = 320
+            Height = 30
             Caption = 'Sempre importar para a se'#231#227'o de interface'
             TabOrder = 1
+            WordWrap = True
           end
           object chkSortAfterAdding: TCheckBox
-            Left = 15
-            Top = 64
-            Width = 210
-            Height = 17
+            Left = 8
+            Top = 80
+            Width = 320
+            Height = 30
             Caption = 'Classificar Uses por ordem alfab'#233'tica'
             TabOrder = 2
+            WordWrap = True
             OnClick = chkSortAfterAddingClick
           end
           object chkBreakline: TCheckBox
-            Left = 15
-            Top = 104
-            Width = 210
-            Height = 17
+            Left = 8
+            Top = 140
+            Width = 320
+            Height = 30
             Caption = 'Quebre a linha a cada nova entrada Uses'
             TabOrder = 3
+            WordWrap = True
             OnClick = chkBreaklineClick
           end
           object chkBlankLineBtwNamespace: TCheckBox
-            Left = 32
-            Top = 126
-            Width = 193
-            Height = 17
+            Left = 18
+            Top = 174
+            Width = 300
+            Height = 20
             Hint = 
               'Classifique e quebre linha devem estar marcados para usar esta o' +
               'p'#231#227'o'
@@ -163,18 +171,20 @@ object frmSettings: TfrmSettings
             ParentShowHint = False
             ShowHint = True
             TabOrder = 4
+            WordWrap = True
           end
           object chbOrganizeUsesAfterInsertingNewUsesUnit: TCheckBox
-            Left = 15
-            Top = 21
-            Width = 279
-            Height = 17
+            Left = 8
+            Top = 20
+            Width = 320
+            Height = 30
             Caption = 'Organize os Uses ap'#243's inserir uma nova unit no Uses'
             TabOrder = 0
+            WordWrap = True
           end
           object medtBreakUsesLineAtPosition: TMaskEdit
-            Left = 155
-            Top = 196
+            Left = 188
+            Top = 276
             Width = 34
             Height = 21
             EditMask = '!9!9!9;1; '
@@ -183,10 +193,10 @@ object frmSettings: TfrmSettings
             Text = '120'
           end
           object chbGroupNonNameSpaceUnits: TCheckBox
-            Left = 32
-            Top = 148
-            Width = 193
-            Height = 17
+            Left = 18
+            Top = 198
+            Width = 300
+            Height = 20
             Hint = 
               'Classifique e quebre linha devem estar marcados para usar esta o' +
               'p'#231#227'o'
@@ -194,12 +204,13 @@ object frmSettings: TfrmSettings
             ParentShowHint = False
             ShowHint = True
             TabOrder = 5
+            WordWrap = True
           end
           object chbDontBreakLineForNonNameSpaceUnits: TCheckBox
-            Left = 32
-            Top = 171
-            Width = 249
-            Height = 17
+            Left = 18
+            Top = 223
+            Width = 300
+            Height = 20
             Hint = 
               'Classifique e quebre linha devem estar marcados para usar esta o' +
               'p'#231#227'o'
@@ -207,74 +218,77 @@ object frmSettings: TfrmSettings
             ParentShowHint = False
             ShowHint = True
             TabOrder = 6
+            WordWrap = True
           end
           object chkSortUsesByLevel: TCheckBox
-            Left = 15
-            Top = 84
-            Width = 274
-            Height = 17
+            Left = 8
+            Top = 110
+            Width = 320
+            Height = 30
             Hint = 'Classifique por n'#237'vel: RTL, VCL, Third-party, Projeto'
             Caption = 'Classificar uses por n'#237'vel (RTL > VCL > Third-party)'
             ParentShowHint = False
             ShowHint = True
             TabOrder = 8
+            WordWrap = True
           end
         end
         object GroupBox1: TGroupBox
-          Left = 318
+          Left = 350
           Top = 20
-          Width = 350
-          Height = 169
+          Width = 371
+          Height = 212
           Caption = 'Uses n'#227'o utilizadas'
           TabOrder = 2
           object Label2: TLabel
-            Left = 45
-            Top = 64
-            Width = 118
+            Left = 40
+            Top = 77
+            Width = 128
             Height = 13
             Caption = 'Importa'#231#227'o n'#227'o utilizada'
           end
           object Label3: TLabel
             Left = 11
-            Top = 41
-            Width = 173
+            Top = 54
+            Width = 191
             Height = 13
             Caption = 'Significado das cores do sublinhado:'
           end
           object shpUnused: TShape
             Left = 11
-            Top = 62
+            Top = 77
             Width = 23
             Height = 17
             Brush.Color = 33023
           end
           object Shape2: TShape
             Left = 11
-            Top = 92
+            Top = 118
             Width = 23
             Height = 17
             Brush.Color = clSilver
           end
           object Label4: TLabel
-            Left = 45
-            Top = 87
-            Width = 297
+            Left = 40
+            Top = 111
+            Width = 313
             Height = 26
             Caption = 
               'Unit n'#227'o indexada: s'#243' existe o .dcu ou o fonte est'#225' fora'#10'do Libr' +
               'ary/Browsing Path. N'#227'o '#233' poss'#237'vel verificar se '#233' usada.'
+            WordWrap = True
           end
           object Label5: TLabel
-            Left = 45
-            Top = 118
-            Width = 265
+            Left = 40
+            Top = 150
+            Width = 280
             Height = 26
             Caption = 'Unit distribu'#237'da apenas via .dcp da IDE (ex: DockForm, DeskUtil)'
             WordWrap = True
           end
           object Shape3: TShape
             Left = 11
-            Top = 123
+            Top = 157
             Width = 23
             Height = 17
             Brush.Color = 10086911
@@ -282,62 +296,63 @@ object frmSettings: TfrmSettings
           object chbEnableHighlight: TCheckBox
             Left = 11
             Top = 18
-            Width = 331
-            Height = 17
+            Width = 342
+            Height = 30
             Caption = 'Habilitar destaque de units n'#227'o utilizadas (underline no c'#243'digo)'
             TabOrder = 0
+            WordWrap = True
           end
         end
         object GroupBox2: TGroupBox
-          Left = 318
-          Top = 192
-          Width = 350
-          Height = 177
+          Left = 351
+          Top = 234
+          Width = 371
+          Height = 198
           Caption = 'Mais op'#231#245'es'
           TabOrder = 3
           object lblLanguage: TLabel
             Left = 7
-            Top = 11
-            Width = 36
+            Top = 21
+            Width = 38
             Height = 13
             Caption = 'Idioma:'
           end
           object lblMaxResults: TLabel
-            Left = 162
-            Top = 11
-            Width = 96
+            Left = 202
+            Top = 21
+            Width = 100
             Height = 13
             Caption = 'Max. de resultados:'
           end
           object chkVerboseLog: TCheckBox
             Left = 7
-            Top = 54
+            Top = 72
             Width = 329
-            Height = 17
+            Height = 30
             Caption = 'Log detalhado'
             TabOrder = 0
           end
           object cbbLanguage: TComboBox
             Left = 7
-            Top = 27
-            Width = 145
+            Top = 39
+            Width = 170
             Height = 21
             Style = csDropDownList
             TabOrder = 1
             OnChange = cbbLanguageChange
           end
           object edtMaxResults: TEdit
-            Left = 162
-            Top = 27
-            Width = 95
+            Left = 202
+            Top = 39
+            Width = 100
             Height = 21
             NumbersOnly = True
             TabOrder = 2
           end
           object btnCreateProjectConfiguration: TButton
-            Left = 141
-            Top = 149
-            Width = 206
+            Left = 136
+            Top = 165
+            Width = 219
             Height = 25
             Caption = 'Criar configura'#231#227'o para o projeto atual'
             TabOrder = 3
@@ -349,13 +364,13 @@ object frmSettings: TfrmSettings
     object tsAutoImport: TTabSheet
       Caption = 'Importa'#231#227'o Autom'#225'tica'
       DesignSize = (
-        683
-        409)
+        728
+        476)
       object grdAutoImport: TStringGrid
         Left = 0
-        Top = 48
-        Width = 683
-        Height = 328
+        Top = 53
+        Width = 728
+        Height = 385
         Anchors = [akLeft, akTop, akRight, akBottom]
         ColCount = 2
         DefaultColWidth = 300
@@ -363,27 +378,30 @@ object frmSettings: TfrmSettings
         RowCount = 2
         Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goRangeSelect, goColSizing, goEditing, goTabs]
         TabOrder = 1
+        ColWidths = (
+          354
+          352)
       end
       object grpAutoSettings: TGroupBox
         Left = 0
         Top = 0
-        Width = 683
-        Height = 48
+        Width = 728
+        Height = 51
         Align = alTop
         Caption = 'Configura'#231#245'es'
         TabOrder = 0
         object chkAutoEnabled: TCheckBox
-          Left = 16
-          Top = 18
+          Left = 15
+          Top = 22
           Width = 440
           Height = 21
           Caption = 'Habilitado'
           TabOrder = 1
         end
         object btn1: TButton
-          Left = 480
-          Top = 14
-          Width = 157
+          Left = 472
+          Top = 20
+          Width = 189
           Height = 25
           Caption = 'Abrir arquivo de configura'#231#245'es'
           TabOrder = 0
@@ -392,21 +410,33 @@ object frmSettings: TfrmSettings
       end
       object btnAddAutoImport: TButton
         Left = 8
-        Top = 382
+        Top = 449
         Width = 80
         Height = 25
         Anchors = [akLeft, akBottom]
         Caption = 'Adicionar'
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -11
+        Font.Name = 'Segoe UI'
+        Font.Style = []
+        ParentFont = False
         TabOrder = 2
         OnClick = btnAddAutoImportClick
       end
       object btnDeleteAutoImport: TButton
         Left = 94
-        Top = 382
+        Top = 449
         Width = 80
         Height = 25
         Anchors = [akLeft, akBottom]
         Caption = 'Excluir'
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -11
+        Font.Name = 'Segoe UI'
+        Font.Style = []
+        ParentFont = False
         TabOrder = 3
         OnClick = btnDeleteAutoImportClick
       end
@@ -415,74 +445,104 @@ object frmSettings: TfrmSettings
       Caption = 'Uses n'#227'o utilizados'
       ImageIndex = 2
       DesignSize = (
-        683
-        409)
+        728
+        476)
       object lblUnusedRules: TLabel
-        Left = 4
+        Left = 0
         Top = 4
         Width = 68
         Height = 13
         Caption = 'Regras extras'
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -11
+        Font.Name = 'Segoe UI'
+        Font.Style = []
+        ParentFont = False
       end
       object lblIgnoredUses: TLabel
-        Left = 4
-        Top = 168
-        Width = 74
+        Left = 0
+        Top = 173
+        Width = 82
         Height = 13
         Caption = 'Units ignoradas'
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -11
+        Font.Name = 'Segoe UI'
+        Font.Style = []
+        ParentFont = False
       end
       object mmoUnusedRules: TMemo
         Left = 0
         Top = 20
-        Width = 683
+        Width = 728
         Height = 140
         Anchors = [akLeft, akTop, akRight]
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -11
+        Font.Name = 'Segoe UI'
+        Font.Style = []
+        ParentFont = False
         ScrollBars = ssBoth
         TabOrder = 1
       end
       object mmoIgnoreUses: TMemo
         Left = 0
-        Top = 186
-        Width = 683
-        Height = 223
+        Top = 192
+        Width = 728
+        Height = 284
         Align = alBottom
         Lines.Strings = (
           'mmoIgnoreUses')
-        ScrollBars = ssHorizontal
+        ScrollBars = ssBoth
         TabOrder = 0
       end
     end
   end
   object pnlButtons: TPanel
     Left = 0
-    Top = 437
-    Width = 691
+    Top = 504
+    Width = 736
     Height = 41
     Align = alBottom
     BevelOuter = bvNone
     TabOrder = 1
     DesignSize = (
-      691
+      736
       41)
     object btnSave: TButton
-      Left = 512
+      Left = 557
       Top = 8
       Width = 80
       Height = 25
       Anchors = [akTop, akRight]
       Caption = 'Salvar'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -11
+      Font.Name = 'Segoe UI'
+      Font.Style = []
       ModalResult = 1
+      ParentFont = False
       TabOrder = 0
     end
     object btnCancel: TButton
-      Left = 600
+      Left = 645
       Top = 8
       Width = 80
       Height = 25
       Anchors = [akTop, akRight]
       Cancel = True
       Caption = 'Cancelar'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -11
+      Font.Name = 'Segoe UI'
+      Font.Style = []
       ModalResult = 2
+      ParentFont = False
       TabOrder = 1
     end
   end

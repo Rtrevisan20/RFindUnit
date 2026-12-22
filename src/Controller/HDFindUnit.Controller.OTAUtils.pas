@@ -15,6 +15,10 @@ uses
   MacroIntf;
 {$ELSE}
   ToolsAPI,
+  Vcl.Controls,
+  Vcl.Forms,
+  Vcl.Graphics,
+  Vcl.StdCtrls,
   Winapi.ActiveX,
   Winapi.ShellAPI,
   Winapi.ShlObj;
@@ -53,6 +57,13 @@ function GxOtaGetSourceEditorFromModule(Module: IOTAMOdule; const FileName: stri
 function GetCurrentProject: IOTAProject;
 function GetSelectedTextFromContext(Context: IOTAKeyContext): TStringPosition;
 function GetErrorListFromActiveModule: TOTAErrors;
+// IDE theme (light/dark style) for plugin forms. The class must be
+// registered BEFORE any instance is created (unit initialization): that is
+// what styles the controls; ApplyIDETheme then goes at the end of FormCreate.
+procedure RegisterIDEThemeForm(AClass: TCustomFormClass);
+procedure ApplyIDETheme(AForm: TForm);
+// Call from the form's DoShow: the IDE re-styles registered forms when shown.
+procedure FixIDEThemeOnShow(AForm: TForm);
 {$ENDIF}
 function OtaGetCurrentSourceEditor: IOTASourceEditor;
 procedure GetLibraryPath(Paths: TStrings; PlatformName: string);
@@ -939,6 +950,96 @@ begin
   Result :=
       ShellExecute(0, 'open', PChar(LBrowserInformation.Path + LBrowserInformation.Name), PChar(URL), nil, SW_SHOW)
           > 32;
+end;
+{$ENDIF}
+
+{$IFNDEF FPC}
+procedure RegisterIDEThemeForm(AClass: TCustomFormClass);
+var
+  Theming: IOTAIDEThemingServices;
+begin
+  try
+    if Supports(BorlandIDEServices, IOTAIDEThemingServices, Theming) then
+    begin
+      Theming.RegisterFormClass(AClass);
+      Logger.Info('RegisterIDEThemeForm: %s registered', [AClass.ClassName]);
+    end
+    else
+      Logger.Info('RegisterIDEThemeForm: theming services unavailable (%s)', [AClass.ClassName]);
+  except
+    on E: Exception do
+      Logger.Error('RegisterIDEThemeForm(%s): %s', [AClass.ClassName, E.Message]);
+  end;
+end;
+
+type
+  TControlFontAccess = class(TControl);
+
+procedure RestoreIDEThemeFonts(AForm: TForm);
+var
+  I: Integer;
+  Box: TCustomGroupBox;
+begin
+  // The IDE theme gives every group box a larger "header" font, and it is
+  // (re)applied when the registered form is shown. The caption then covers
+  // the first control of the group: put back the form font on them.
+  for I := 0 to AForm.ComponentCount - 1 do
+    if AForm.Components[I] is TCustomGroupBox then
+    begin
+      Box := TCustomGroupBox(AForm.Components[I]);
+      if not TControlFontAccess(Box).ParentFont then
+      begin
+        Logger.Debug('RestoreIDEThemeFonts: %s.%s font %s %d -> parent',
+          [AForm.ClassName, Box.Name, TControlFontAccess(Box).Font.Name,
+           TControlFontAccess(Box).Font.Size]);
+        TControlFontAccess(Box).ParentFont := True;
+      end;
+    end;
+end;
+
+procedure ApplyIDETheme(AForm: TForm);
+var
+  Theming: IOTAIDEThemingServices;
+  DesignFont: TFont;
+begin
+  try
+    if not (Supports(BorlandIDEServices, IOTAIDEThemingServices, Theming) and
+      Theming.IDEThemingEnabled) then
+      Exit;
+    // ApplyTheme also swaps in the IDE font: keep the colors, restore the
+    // font the layout was designed with.
+    DesignFont := TFont.Create;
+    try
+      DesignFont.Assign(AForm.Font);
+      Theming.ApplyTheme(AForm);
+      AForm.Font.Assign(DesignFont);
+    finally
+      DesignFont.Free;
+    end;
+    RestoreIDEThemeFonts(AForm);
+  except
+    on E: Exception do
+      Logger.Error('ApplyIDETheme(%s): %s', [AForm.ClassName, E.Message]);
+  end;
+end;
+
+procedure FixIDEThemeOnShow(AForm: TForm);
+begin
+  RestoreIDEThemeFonts(AForm);
+  // Once more after the IDE finishes styling the form being shown.
+  TThread.ForceQueue(nil,
+    procedure
+    var
+      I: Integer;
+    begin
+      // The form may be gone by then.
+      for I := 0 to Screen.FormCount - 1 do
+        if Screen.Forms[I] = AForm then
+        begin
+          RestoreIDEThemeFonts(AForm);
+          Exit;
+        end;
+    end);
 end;
 {$ENDIF}
 

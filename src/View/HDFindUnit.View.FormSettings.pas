@@ -129,6 +129,10 @@ type
     procedure CreateShortcutsPage;
     procedure SaveShortcuts;
 {$ENDIF}
+{$IFNDEF FPC}
+  protected
+    procedure DoShow; override;
+{$ENDIF}
   end;
 
 implementation
@@ -349,6 +353,14 @@ begin
   Action := caFree;
 end;
 
+{$IFNDEF FPC}
+procedure TfrmSettings.DoShow;
+begin
+  inherited;
+  FixIDEThemeOnShow(Self);
+end;
+{$ENDIF}
+
 procedure TfrmSettings.FormCreate(Sender: TObject);
 begin
   cbbLanguage.Items.Add('Portugues (BR)');
@@ -408,6 +420,7 @@ begin
   ConfigurePages;
 {$IFNDEF FPC}
   CreateShortcutsPage;
+  ApplyIDETheme(Self);
 {$ENDIF}
 end;
 
@@ -520,5 +533,10 @@ begin
   if not FMemorizedOpened then
     InsertAutoImportInDataSet;
 end;
+
+{$IFNDEF FPC}
+initialization
+  RegisterIDEThemeForm(TfrmSettings);
+{$ENDIF}
 
 end.

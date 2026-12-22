@@ -1,17 +1,17 @@
 object frmFindUnit: TfrmFindUnit
   Left = 0
   Top = 0
-  BorderStyle = bsSizeToolWin
+  BorderStyle = bsDialog
   Caption = 'Pesquisar Units'
   ClientHeight = 501
-  ClientWidth = 580
+  ClientWidth = 598
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
   Font.Height = -11
-  Font.Name = 'Tahoma'
+  Font.Name = 'Segoe UI'
   Font.Style = []
-  Position = poMainFormCenter
+  Position = poOwnerFormCenter
   Visible = True
   StyleName = 'Windows'
   OnClose = FormClose
@@ -27,31 +27,37 @@ object frmFindUnit: TfrmFindUnit
   object grpOptions: TGroupBox
     Left = 0
     Top = 409
-    Width = 580
+    Width = 598
     Height = 92
     Align = alBottom
     Caption = 'Op'#231#245'es'
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -11
+    Font.Name = 'Segoe UI'
+    Font.Style = []
+    ParentFont = False
     TabOrder = 2
     DesignSize = (
-      580
+      598
       92)
     object lblProjectUnitsStatus: TLabel
-      Left = 218
-      Top = 23
-      Width = 69
+      Left = 226
+      Top = 26
+      Width = 70
       Height = 13
       Caption = 'Carregando...'
     end
     object lblLibraryUnitsStatus: TLabel
-      Left = 218
-      Top = 46
-      Width = 69
+      Left = 226
+      Top = 57
+      Width = 70
       Height = 13
       Caption = 'Carregando...'
     end
     object btnRefreshProject: TSpeedButton
-      Left = 212
-      Top = 18
+      Left = 220
+      Top = 21
       Width = 64
       Height = 22
       Cursor = crHandPoint
@@ -60,8 +66,8 @@ object frmFindUnit: TfrmFindUnit
       OnClick = btnRefreshProjectClick
     end
     object btnRefreshLibraryPath: TSpeedButton
-      Left = 212
-      Top = 42
+      Left = 220
+      Top = 52
       Width = 64
       Height = 22
       Cursor = crHandPoint
@@ -70,7 +76,7 @@ object frmFindUnit: TfrmFindUnit
     end
     object chkSearchLibraryPath: TCheckBox
       Left = 19
-      Top = 45
+      Top = 51
       Width = 190
       Height = 24
       Caption = 'Procurar nas Units do Library Path'
@@ -82,7 +88,7 @@ object frmFindUnit: TfrmFindUnit
     end
     object chkSearchProjectFiles: TCheckBox
       Left = 19
-      Top = 22
+      Top = 24
       Width = 166
       Height = 17
       Caption = 'Pesquisar nas Units do Projeto'
@@ -92,8 +98,8 @@ object frmFindUnit: TfrmFindUnit
       OnClick = chkSearchProjectFilesClick
     end
     object btnConfig: TButton
-      Left = 545
-      Top = 64
+      Left = 562
+      Top = 62
       Width = 22
       Height = 22
       Hint = 'Configura'#231#245'es'
@@ -107,16 +113,23 @@ object frmFindUnit: TfrmFindUnit
   object grpResult: TGroupBox
     Left = 0
     Top = 73
-    Width = 580
+    Width = 598
     Height = 336
     Align = alClient
     Caption = 'Resultado'
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -11
+    Font.Name = 'Segoe UI'
+    Font.Style = []
+    ParentFont = False
     TabOrder = 1
     object lstResult: TListBox
-      Left = 2
-      Top = 15
-      Width = 576
-      Height = 272
+      AlignWithMargins = True
+      Left = 5
+      Top = 18
+      Width = 588
+      Height = 266
       Align = alClient
       ItemHeight = 13
       TabOrder = 0
@@ -126,7 +139,7 @@ object frmFindUnit: TfrmFindUnit
     object pnlMsg: TPanel
       Left = 2
       Top = 287
-      Width = 576
+      Width = 594
       Height = 47
       Align = alBottom
       TabOrder = 1
@@ -134,7 +147,7 @@ object frmFindUnit: TfrmFindUnit
       object lblMessage: TLabel
         Left = 1
         Top = 1
-        Width = 574
+        Width = 592
         Height = 45
         Align = alClient
         Caption = 
@@ -143,38 +156,50 @@ object frmFindUnit: TfrmFindUnit
         Font.Charset = DEFAULT_CHARSET
         Font.Color = 19174
         Font.Height = -11
-        Font.Name = 'Tahoma'
+        Font.Name = 'Segoe UI'
         Font.Style = [fsItalic]
         ParentFont = False
         Layout = tlCenter
         WordWrap = True
-        ExplicitWidth = 509
-        ExplicitHeight = 26
+        ExplicitWidth = 568
+        ExplicitHeight = 13
       end
     end
   end
   object grpSearch: TGroupBox
     Left = 0
     Top = 0
-    Width = 580
+    Width = 598
     Height = 73
     Align = alTop
     Caption = 'Pesquisar'
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -11
+    Font.Name = 'Segoe UI'
+    Font.Style = []
+    ParentFont = False
     TabOrder = 0
     DesignSize = (
-      580
+      598
       73)
     object lblWhere: TLabel
       Left = 16
-      Top = 46
-      Width = 57
+      Top = 51
+      Width = 61
       Height = 13
       Caption = 'Adicionar '#224':'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -11
+      Font.Name = 'Segoe UI'
+      Font.Style = []
+      ParentFont = False
     end
     object edtSearch: TEdit
       Left = 16
-      Top = 18
-      Width = 330
+      Top = 21
+      Width = 478
       Height = 21
       TabOrder = 0
       Text = 'Digite sua pesquisa...'
@@ -184,25 +209,37 @@ object frmFindUnit: TfrmFindUnit
     end
     object rbInterface: TRadioButton
       Left = 84
-      Top = 45
+      Top = 49
       Width = 113
       Height = 17
       Caption = '&Interface'
       Checked = True
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -11
+      Font.Name = 'Segoe UI'
+      Font.Style = []
+      ParentFont = False
       TabOrder = 2
       TabStop = True
     end
     object rbImplementation: TRadioButton
       Left = 203
-      Top = 45
+      Top = 49
       Width = 113
       Height = 17
       Caption = 'Im&plementation'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -11
+      Font.Name = 'Segoe UI'
+      Font.Style = []
+      ParentFont = False
       TabOrder = 3
     end
     object btnAdd: TButton
-      Left = 482
-      Top = 16
+      Left = 500
+      Top = 19
       Width = 85
       Height = 25
       Anchors = [akTop, akRight]
