@@ -100,6 +100,7 @@ O log fica em `%APPDATA%\DelphiFindUnit\Logger\`. Para diagnóstico, ligue *Conf
 | Acentuação PT-BR                    | Baixa       | Strings com caracteres corrompidos (encoding sem BOM)                             |
 | Uses acima do `{%CLASSGROUP}`       | **Alta**    | Em DataModules o uses da implementation era inserido acima da diretiva, quebrando componentes (FastReport) |
 | Referências entre forms             | Média       | Unit usada só no `.dfm`/`.fmx` (ex: `StyleBook = ViewMain.Style`) era marcada como não utilizada |
+| Vazamento na busca                  | Média       | O cache de busca criava um objeto de trava novo a cada tecla no Ctrl+Shift+A (o cache, que nunca era usado, foi removido) |
 
 ---
 
@@ -118,6 +119,7 @@ O **Unused Uses (Ctrl+Shift+L)** foi otimizado com um índice de elementos em me
 
 - **Índice de element names em memória** — lookup O(1), substituindo a varredura de todas as units indexadas por palavra buscada
 - **Cache do índice em disco** — a library é gravada em `%APPDATA%\DelphiFindUnit\IndexCache\` (um arquivo por IDE). Ao reabrir a IDE o índice carrega em ~0,3 s (2164 units do `$(BDS)\source`) e só os arquivos com data alterada são parseados de novo; o cache só é regravado quando algo mudou
+- **Busca sem cópias** — no Ctrl+Shift+A as entradas do índice são comparadas sem criar strings (antes cada uma era copiada e convertida para maiúsculas a cada tecla): cerca de 30% mais rápido em 280 mil entradas
 - **Cache de parsing** — arquivos não modificados não são re-parseados (threshold de 1s)
 - **Fallback pattern-based** — tipos, variáveis e valores de enum que o parser não extrai são detectados por varredura do código real (comentários/strings ignorados)
 - **Detecção de dependências implícitas** — drivers FireDAC (ex: `FireDAC.Phys.PG` via `*Def`), infraestrutura de forms (FMX/FireDAC/Data.Bind por namespace), helpers
