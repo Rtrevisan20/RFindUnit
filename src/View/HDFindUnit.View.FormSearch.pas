@@ -486,14 +486,14 @@ begin
 
     if chkSearchProjectFiles.Checked then begin
       Return := FEnvControl.GetProjectUnits(SearchString);
-      ResultSearch.Text := ResultSearch.Text + Return.Text;
+      ResultSearch.AddStrings(Return);
       IsThereToMuchResults;
       Return.Free;
     end;
 
     if chkSearchLibraryPath.Checked then begin
       Return := FEnvControl.GetLibraryPathUnits(SearchString);
-      ResultSearch.Text := ResultSearch.Text + Return.Text;
+      ResultSearch.AddStrings(Return);
       IsThereToMuchResults;
       Return.Free;
     end;
