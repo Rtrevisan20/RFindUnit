@@ -36,44 +36,42 @@ object frmFindUnit: TfrmFindUnit
       580
       92)
     object lblProjectUnitsStatus: TLabel
-      Left = 194
+      Left = 218
       Top = 23
       Width = 69
       Height = 13
       Caption = 'Carregando...'
     end
     object lblLibraryUnitsStatus: TLabel
-      Left = 194
+      Left = 218
       Top = 46
       Width = 69
       Height = 13
       Caption = 'Carregando...'
     end
     object btnRefreshProject: TSpeedButton
-      Left = 188
+      Left = 212
       Top = 18
-      Width = 54
+      Width = 64
       Height = 22
       Cursor = crHandPoint
       Caption = '&Atualizar'
-      Flat = True
       Visible = False
       OnClick = btnRefreshProjectClick
     end
     object btnRefreshLibraryPath: TSpeedButton
-      Left = 188
+      Left = 212
       Top = 42
-      Width = 54
+      Width = 64
       Height = 22
       Cursor = crHandPoint
       Caption = 'At&ualizar'
-      Flat = True
       OnClick = btnRefreshLibraryPathClick
     end
     object chkSearchLibraryPath: TCheckBox
       Left = 19
       Top = 45
-      Width = 163
+      Width = 190
       Height = 24
       Caption = 'Procurar nas Units do Library Path'
       Checked = True
@@ -118,7 +116,7 @@ object frmFindUnit: TfrmFindUnit
       Left = 2
       Top = 15
       Width = 576
-      Height = 255
+      Height = 272
       Align = alClient
       ItemHeight = 13
       TabOrder = 0
@@ -127,7 +125,7 @@ object frmFindUnit: TfrmFindUnit
     end
     object pnlMsg: TPanel
       Left = 2
-      Top = 270
+      Top = 287
       Width = 576
       Height = 47
       Align = alBottom
@@ -136,8 +134,8 @@ object frmFindUnit: TfrmFindUnit
       object lblMessage: TLabel
         Left = 1
         Top = 1
-        Width = 509
-        Height = 26
+        Width = 574
+        Height = 45
         Align = alClient
         Caption = 
           'Lembre-se que voc'#234' pode criar pesquisas incrementais como: "stri' +
@@ -150,6 +148,8 @@ object frmFindUnit: TfrmFindUnit
         ParentFont = False
         Layout = tlCenter
         WordWrap = True
+        ExplicitWidth = 509
+        ExplicitHeight = 26
       end
     end
   end
