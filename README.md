@@ -29,6 +29,7 @@ Todos os comandos também ficam no menu **Tools → RFindUnit**. No Delphi os at
 Busca inteligente de units com suporte a namespaces fully qualified e ResourceString. Encontra as Units instaladas com o gerenciador de dependências o [Boss](https://github.com/HashLoad/boss).
 
 - **Ranking que aprende:** com "Lembrar escolhas" ligado, as units que você mais escolhe sobem no resultado (desempate entre itens com a mesma correspondência)
+- **Item selecionado:** o resultado que vem selecionado é o de nome mais parecido com a busca; entre nomes parciais, ganha o elemento de nome mais curto (sem contar o nome da unit)
 - **Limite de resultados configurável:** *Configurações → Max. de resultados na busca* (20 a 5000, padrão 200)
 - **Lazarus:** além da LCL/FPC, indexa as pastas "Other unit files" do projeto e as pastas dos pacotes requeridos (BGRABitmap, Indy, Synapse...)
 - **Índice em cache no disco:** ao reabrir a IDE, a library vem do cache e só as units alteradas são lidas de novo (ver [Desempenho](#desempenho))

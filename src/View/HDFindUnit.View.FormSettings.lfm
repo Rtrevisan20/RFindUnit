@@ -2,11 +2,11 @@ object frmSettings: TfrmSettings
   Left = 0
   Height = 490
   Top = 0
-  Width = 691
+  Width = 786
   BorderStyle = bsSizeToolWin
   Caption = 'Configurações'
   ClientHeight = 490
-  ClientWidth = 691
+  ClientWidth = 786
   Color = clBtnFace
   Font.Color = clWindowText
   Font.Height = -11
@@ -20,7 +20,7 @@ object frmSettings: TfrmSettings
     Left = 0
     Height = 449
     Top = 0
-    Width = 691
+    Width = 786
     ActivePage = tsGeneral
     Align = alClient
     TabIndex = 0
@@ -29,16 +29,16 @@ object frmSettings: TfrmSettings
     object tsGeneral: TTabSheet
       Caption = 'Geral'
       ClientHeight = 423
-      ClientWidth = 683
+      ClientWidth = 778
       object grpGeneralSettings: TGroupBox
         Left = 0
-        Height = 409
+        Height = 423
         Top = 0
-        Width = 683
+        Width = 778
         Align = alClient
         Caption = 'Configurações'
         ClientHeight = 405
-        ClientWidth = 679
+        ClientWidth = 774
         ParentBackground = False
         TabOrder = 0
         object lblLinkRepoOriginal: TLabel
@@ -46,7 +46,7 @@ object frmSettings: TfrmSettings
           Left = 15
           Height = 13
           Top = 391
-          Width = 181
+          Width = 183
           Caption = 'https://github.com/rfrezino/RFindUnit'
           Font.Color = clBlue
           Font.Height = -11
@@ -64,7 +64,7 @@ object frmSettings: TfrmSettings
           ParentColor = False
         end
         object Label10: TLabel
-          Left = 318
+          Left = 413
           Height = 13
           Top = 376
           Width = 76
@@ -73,10 +73,10 @@ object frmSettings: TfrmSettings
         end
         object lblLinkRepoFork: TLabel
           Cursor = crHandPoint
-          Left = 318
+          Left = 413
           Height = 13
           Top = 391
-          Width = 202
+          Width = 204
           Caption = 'https://github.com/Rtrevisan20/RFindUnit'
           Font.Color = clBlue
           Font.Height = -11
@@ -89,17 +89,18 @@ object frmSettings: TfrmSettings
           Left = 15
           Height = 77
           Top = 20
-          Width = 297
+          Width = 392
           Caption = 'Atalhos'
           ClientHeight = 59
-          ClientWidth = 293
+          ClientWidth = 388
           ParentBackground = False
           TabOrder = 0
           object chkMemorize: TCheckBox
             Left = 12
-            Height = 28
-            Top = 13
-            Width = 274
+            Height = 17
+            Top = 0
+            Width = 361
+            AutoSize = False
             Caption = 'Armazene opções para usar na importação automática (Ctrl + Shift + I)'
             Checked = True
             State = cbChecked
@@ -108,8 +109,8 @@ object frmSettings: TfrmSettings
           object chkOrganizeUses: TCheckBox
             Left = 12
             Height = 17
-            Top = 46
-            Width = 194
+            Top = 33
+            Width = 175
             Caption = 'Organizar uses (Ctrl + Shift + U)'
             TabOrder = 1
           end
@@ -118,32 +119,32 @@ object frmSettings: TfrmSettings
           Left = 15
           Height = 261
           Top = 108
-          Width = 297
+          Width = 392
           Caption = 'Organização das Uses'
           ClientHeight = 243
-          ClientWidth = 293
+          ClientWidth = 388
           ParentBackground = False
           TabOrder = 1
           object lblBreakLineAt: TLabel
             Left = 15
             Height = 13
-            Top = 199
+            Top = 186
             Width = 130
             Caption = 'Quebra de linha na posição'
           end
           object chkAlwaysImportToInterfaceSection: TCheckBox
             Left = 15
             Height = 17
-            Top = 42
-            Width = 229
+            Top = 29
+            Width = 223
             Caption = 'Sempre importar para a seção de interface'
             TabOrder = 1
           end
           object chkSortAfterAdding: TCheckBox
             Left = 15
             Height = 17
-            Top = 64
-            Width = 210
+            Top = 51
+            Width = 194
             Caption = 'Classificar Uses por ordem alfabética'
             TabOrder = 2
             OnClick = chkSortAfterAddingClick
@@ -151,8 +152,8 @@ object frmSettings: TfrmSettings
           object chkBreakline: TCheckBox
             Left = 15
             Height = 17
-            Top = 104
-            Width = 210
+            Top = 91
+            Width = 217
             Caption = 'Quebre a linha a cada nova entrada Uses'
             TabOrder = 3
             OnClick = chkBreaklineClick
@@ -161,8 +162,8 @@ object frmSettings: TfrmSettings
             Left = 32
             Height = 17
             Hint = 'Classifique e quebre linha devem estar marcados para usar esta opção'
-            Top = 126
-            Width = 193
+            Top = 113
+            Width = 187
             Caption = 'Linha em branco entre namespaces'
             ParentShowHint = False
             ShowHint = True
@@ -171,15 +172,15 @@ object frmSettings: TfrmSettings
           object chbOrganizeUsesAfterInsertingNewUsesUnit: TCheckBox
             Left = 15
             Height = 17
-            Top = 21
-            Width = 279
+            Top = 8
+            Width = 271
             Caption = 'Organize os Uses após inserir uma nova unit no Uses'
             TabOrder = 0
           end
           object medtBreakUsesLineAtPosition: TMaskEdit
             Left = 155
             Height = 21
-            Top = 196
+            Top = 183
             Width = 34
             EnableSets = False
             MaxLength = 3
@@ -192,8 +193,8 @@ object frmSettings: TfrmSettings
             Left = 32
             Height = 17
             Hint = 'Classifique e quebre linha devem estar marcados para usar esta opção'
-            Top = 148
-            Width = 193
+            Top = 135
+            Width = 162
             Caption = 'Agrupar units sem namespace'
             ParentShowHint = False
             ShowHint = True
@@ -203,8 +204,8 @@ object frmSettings: TfrmSettings
             Left = 32
             Height = 17
             Hint = 'Classifique e quebre linha devem estar marcados para usar esta opção'
-            Top = 171
-            Width = 249
+            Top = 158
+            Width = 238
             Caption = 'Não quebre a linha para units sem namespace'
             ParentShowHint = False
             ShowHint = True
@@ -214,8 +215,8 @@ object frmSettings: TfrmSettings
             Left = 15
             Height = 17
             Hint = 'Classifique por nível: RTL, VCL, Third-party, Projeto'
-            Top = 84
-            Width = 274
+            Top = 71
+            Width = 264
             Caption = 'Classificar uses por nível (RTL > VCL > Third-party)'
             ParentShowHint = False
             ShowHint = True
@@ -223,104 +224,112 @@ object frmSettings: TfrmSettings
           end
         end
         object GroupBox1: TGroupBox
-          Left = 318
+          Left = 413
           Height = 169
           Top = 20
           Width = 350
           Caption = 'Uses não utilizadas'
+          ClientHeight = 151
+          ClientWidth = 346
+          ParentBackground = False
           TabOrder = 2
           object Label2: TLabel
             Left = 45
             Height = 13
-            Top = 64
+            Top = 51
             Width = 118
             Caption = 'Importação não utilizada'
           end
           object Label3: TLabel
             Left = 11
             Height = 13
-            Top = 41
+            Top = 28
             Width = 173
             Caption = 'Significado das cores do sublinhado:'
           end
           object shpUnused: TShape
             Left = 11
             Height = 17
-            Top = 62
+            Top = 49
             Width = 23
             Brush.Color = 33023
           end
           object Shape2: TShape
             Left = 11
             Height = 17
-            Top = 92
+            Top = 79
             Width = 23
             Brush.Color = clSilver
           end
           object Label4: TLabel
             Left = 45
             Height = 26
-            Top = 87
+            Top = 74
             Width = 297
+            AutoSize = False
             Caption = 'Unit não indexada: só existe o .dcu ou o fonte está fora'#10'do Library/Browsing Path. Não é possível verificar se é usada.'
           end
           object Label5: TLabel
             Left = 45
-            Height = 26
-            Top = 118
-            Width = 265
+            Height = 27
+            Top = 105
+            Width = 297
+            AutoSize = False
             Caption = 'Unit distribuída apenas via .dcp da IDE (ex: DockForm, DeskUtil)'
             WordWrap = True
           end
           object Shape3: TShape
             Left = 11
             Height = 17
-            Top = 123
+            Top = 110
             Width = 23
             Brush.Color = 10086911
           end
           object chbEnableHighlight: TCheckBox
             Left = 11
             Height = 17
-            Top = 18
-            Width = 331
+            Top = 5
+            Width = 318
             Caption = 'Habilitar destaque de units não utilizadas (underline no código)'
             TabOrder = 0
           end
         end
         object GroupBox2: TGroupBox
-          Left = 318
+          Left = 413
           Height = 177
           Top = 192
           Width = 350
           Caption = 'Mais opções'
+          ClientHeight = 159
+          ClientWidth = 346
+          ParentBackground = False
           TabOrder = 3
           object lblLanguage: TLabel
             Left = 7
             Height = 13
-            Top = 11
+            Top = 0
             Width = 36
             Caption = 'Idioma:'
           end
           object lblMaxResults: TLabel
             Left = 162
-            Top = 11
-            Width = 96
             Height = 13
+            Top = 0
+            Width = 96
             Caption = 'Max. de resultados:'
           end
           object chkVerboseLog: TCheckBox
             Left = 7
-            Top = 54
-            Width = 329
             Height = 17
+            Top = 41
+            Width = 86
             Caption = 'Log detalhado'
             TabOrder = 0
           end
           object cbbLanguage: TComboBox
             Left = 7
             Height = 21
-            Top = 27
+            Top = 14
             Width = 145
             ItemHeight = 13
             Style = csDropDownList
@@ -329,16 +338,16 @@ object frmSettings: TfrmSettings
           end
           object edtMaxResults: TEdit
             Left = 162
-            Top = 27
-            Width = 95
             Height = 21
+            Top = 14
+            Width = 95
             NumbersOnly = True
             TabOrder = 2
           end
           object btnCreateProjectConfiguration: TButton
-            Left = 141
+            Left = 136
             Height = 25
-            Top = 149
+            Top = 129
             Width = 206
             Caption = 'Criar configuração para este projeto'
             TabOrder = 3
@@ -350,12 +359,12 @@ object frmSettings: TfrmSettings
     object tsAutoImport: TTabSheet
       Caption = 'Importação Automática'
       ClientHeight = 423
-      ClientWidth = 683
+      ClientWidth = 778
       object grdAutoImport: TStringGrid
         Left = 0
-        Height = 362
-        Top = 61
-        Width = 683
+        Height = 379
+        Top = 44
+        Width = 778
         Align = alClient
         ColCount = 2
         DefaultColWidth = 300
@@ -366,27 +375,27 @@ object frmSettings: TfrmSettings
       end
       object grpAutoSettings: TGroupBox
         Left = 0
-        Height = 61
+        Height = 44
         Top = 0
-        Width = 683
+        Width = 778
         Align = alTop
         Caption = 'Configurações'
-        ClientHeight = 43
-        ClientWidth = 679
+        ClientHeight = 26
+        ClientWidth = 774
         ParentBackground = False
         TabOrder = 0
         object chkAutoEnabled: TCheckBox
           Left = 16
           Height = 17
-          Top = 18
-          Width = 440
+          Top = 2
+          Width = 65
           Caption = 'Habilitado'
           TabOrder = 1
         end
         object btn1: TButton
           Left = 480
           Height = 25
-          Top = 14
+          Top = -2
           Width = 157
           Caption = 'Abrir arquivo de configurações'
           TabOrder = 0
@@ -415,20 +424,20 @@ object frmSettings: TfrmSettings
     object tsUnusedUses: TTabSheet
       Caption = 'Uses não utilizados'
       ClientHeight = 423
-      ClientWidth = 683
+      ClientWidth = 778
       object lblUnusedRules: TLabel
         Left = 4
         Height = 13
         Top = 4
-        Width = 600
+        Width = 68
         Caption = 'Regras extras'
       end
       object mmoUnusedRules: TMemo
         Left = 0
         Height = 140
         Top = 20
-        Width = 683
-        Anchors = [akLeft, akTop, akRight]
+        Width = 778
+        Anchors = [akTop, akLeft, akRight]
         ScrollBars = ssBoth
         TabOrder = 1
       end
@@ -436,16 +445,21 @@ object frmSettings: TfrmSettings
         Left = 4
         Height = 13
         Top = 168
-        Width = 600
+        Width = 74
         Caption = 'Units ignoradas'
       end
       object mmoIgnoreUses: TMemo
+        AnchorSideLeft.Control = tsUnusedUses
+        AnchorSideRight.Control = tsUnusedUses
+        AnchorSideRight.Side = asrBottom
+        AnchorSideBottom.Control = tsUnusedUses
+        AnchorSideBottom.Side = asrBottom
         Left = 0
-        Height = 237
-        Top = 186
-        Width = 683
-        Align = alBottom
-        ScrollBars = ssHorizontal
+        Height = 257
+        Top = 166
+        Width = 778
+        Anchors = [akLeft, akRight, akBottom]
+        ScrollBars = ssBoth
         TabOrder = 0
       end
     end
@@ -454,12 +468,15 @@ object frmSettings: TfrmSettings
     Left = 0
     Height = 41
     Top = 449
-    Width = 691
+    Width = 786
     Align = alBottom
     BevelOuter = bvNone
+    ClientHeight = 41
+    ClientWidth = 786
+    ParentBackground = False
     TabOrder = 1
     object btnSave: TButton
-      Left = 512
+      Left = 607
       Height = 25
       Top = 8
       Width = 80
@@ -469,7 +486,7 @@ object frmSettings: TfrmSettings
       TabOrder = 0
     end
     object btnCancel: TButton
-      Left = 600
+      Left = 695
       Height = 25
       Top = 8
       Width = 80
