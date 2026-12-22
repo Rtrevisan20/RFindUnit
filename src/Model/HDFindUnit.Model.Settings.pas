@@ -15,7 +15,6 @@ type
     BreakLine                       : Boolean;
     SortUsesAfterAdding             : Boolean;
     SortUsesByLevel                 : Boolean;
-    UseDefaultSearchMatch           : Boolean;
     BlankLineBtwNamespaces          : Boolean;
     OrganizeUses                    : Boolean;
     OrganizeUsesAfterAddingNewUses  : Boolean;
@@ -48,7 +47,6 @@ type
     function  GetBreakLine                          : Boolean;
     function  GetSortUsesAfterAdding                : Boolean;
     function  GetSortUsesByLevel                    : Boolean;
-    function  GetUseDefaultSearchMatch              : Boolean;
     function  GetBlankLineBtwNameScapes             : Boolean;
     function  GetOrganizeUses                       : Boolean;
     function  GetBreakUsesLineAtPosition            : Cardinal;
@@ -76,7 +74,6 @@ type
     procedure SetBreakLine                          (const Value: Boolean);
     procedure SetSortUsesAfterAdding                (const Value: Boolean);
     procedure SetSortUsesByLevel                    (const Value: Boolean);
-    procedure SetUseDefaultSearchMatch              (const Value: Boolean);
     procedure SetBlankLineBtwNameScapes             (const Value: Boolean);
     procedure SetOrganizeUses                       (const Value: Boolean);
     procedure SetBreakUsesLineAtPosition            (const Value: Cardinal);
@@ -108,7 +105,6 @@ type
     property BreakLine                : Boolean   read GetBreakLine                 write SetBreakLine;
     property SortUsesAfterAdding      : Boolean   read GetSortUsesAfterAdding       write SetSortUsesAfterAdding;
     property SortUsesByLevel          : Boolean   read GetSortUsesByLevel           write SetSortUsesByLevel;
-    property UseDefaultSearchMatch    : Boolean   read GetUseDefaultSearchMatch     write SetUseDefaultSearchMatch;
     property BlankLineBtwNameScapes   : Boolean   read GetBlankLineBtwNameScapes    write SetBlankLineBtwNameScapes;
     property OrganizeUses             : Boolean   read GetOrganizeUses              write SetOrganizeUses;
     property BreakUsesLineAtPosition  : Cardinal  read GetBreakUsesLineAtPosition   write SetBreakUsesLineAtPosition;
@@ -172,7 +168,6 @@ const
   CONF_BREAK_LINE                   = 'BREAK_LINE';
   CONF_SORT_AFTER_ADDING            = 'SORT_AFTER_ADDING';
   CONF_SORT_BY_LEVEL                = 'SORT_BY_LEVEL';
-  CONF_DEFAULT_SORT_MATCH           = 'DEFAULT_SORT_MATCH';
   CONF_BLANKLINE_BTW_NAMESCAPE      = 'BLANKLINE_BTW_NAMESCAPE';
   CONF_ORGANIZE_USES                = 'ORGANIZE_USES';
   CONF_BREAK_USES_LINE_AT_POSITION  = 'BREAK_USES_LINE_AT_POSITION';
@@ -273,7 +268,6 @@ begin
     Result.BreakLine                        := Settings.BreakLine;
     Result.SortUsesAfterAdding              := Settings.SortUsesAfterAdding;
     Result.SortUsesByLevel                  := Settings.SortUsesByLevel;
-    Result.UseDefaultSearchMatch            := Settings.UseDefaultSearchMatch;
     Result.BlankLineBtwNamespaces           := Settings.BlankLineBtwNameScapes;
     Result.OrganizeUses                     := Settings.OrganizeUses;
     Result.BreakUsesLineAt                  := Settings.BreakUsesLineAtPosition;
@@ -415,11 +409,6 @@ end;
 function TSettings.GetStoreChoices: Boolean;
 begin
   Result := FIni.ReadBool(SETTINGS_SECTION, CONF_STORE_CHOICES_ENABLED, True);
-end;
-
-function TSettings.GetUseDefaultSearchMatch: Boolean;
-begin
-  Result := FIni.ReadBool(SETTINGS_SECTION, CONF_DEFAULT_SORT_MATCH, True);
 end;
 
 procedure ReadProjectOverrides(out IgnoredUses: string; Rules: TStrings);
@@ -582,12 +571,6 @@ end;
 class function TSettings.SettingsFilePath: string;
 begin
   Result := FindUnitDir + AUTO_IMPORT_FILE;
-end;
-
-procedure TSettings.SetUseDefaultSearchMatch(const Value: Boolean);
-begin
-  FIni.WriteBool(SETTINGS_SECTION, CONF_DEFAULT_SORT_MATCH, Value);
-  FIni.UpdateFile;
 end;
 
 procedure TSettings.SetUsesUnused(const Value: string);

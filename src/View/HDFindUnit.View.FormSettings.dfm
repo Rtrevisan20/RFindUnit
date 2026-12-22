@@ -37,9 +37,10 @@ object frmSettings: TfrmSettings
         Align = alClient
         Caption = 'Configura'#231#245'es'
         TabOrder = 0
-        object lblLink: TLabel
-          Left = 242
-          Top = 387
+        ExplicitTop = -2
+        object lblLinkRepoOriginal: TLabel
+          Left = 15
+          Top = 391
           Width = 181
           Height = 13
           Cursor = crHandPoint
@@ -50,85 +51,36 @@ object frmSettings: TfrmSettings
           Font.Name = 'Tahoma'
           Font.Style = [fsItalic, fsUnderline]
           ParentFont = False
-          OnClick = lblLinkClick
+          OnClick = lblLinkRepoOriginalClick
         end
-        object shpUnused: TShape
-          Left = 357
-          Top = 190
-          Width = 23
-          Height = 17
-          Brush.Color = 33023
-        end
-        object Shape2: TShape
-          Left = 357
-          Top = 213
-          Width = 23
-          Height = 17
-          Brush.Color = clSilver
-        end
-        object Label2: TLabel
-          Left = 386
-          Top = 192
-          Width = 118
+        object Label1: TLabel
+          Left = 15
+          Top = 376
+          Width = 91
           Height = 13
-          Caption = 'Importa'#231#227'o n'#227'o utilizada'
+          Caption = 'Reposit'#243'rio original'
         end
-        object Label3: TLabel
-          Left = 346
-          Top = 172
-          Width = 173
+        object Label10: TLabel
+          Left = 318
+          Top = 376
+          Width = 76
           Height = 13
-          Caption = 'Significado das cores do sublinhado:'
+          Caption = 'Reposit'#243'rio fork'
         end
-        object lblLanguage: TLabel
-          Left = 324
-          Top = 333
-          Width = 36
+        object lblLinkRepoFork: TLabel
+          Left = 318
+          Top = 391
+          Width = 202
           Height = 13
-          Caption = 'Idioma:'
-        end
-        object Label4: TLabel
-          Left = 386
-          Top = 215
-          Width = 276
-          Height = 65
-          Caption = 
-            'Unit n'#227'o indexada: s'#243' existe o .dcu ou o fonte est'#225' fora'#10'do Library/Browsing Path. N'#227'o '#233' poss'#237'vel verificar se '#233' usada.'
-        end
-        object Shape3: TShape
-          Left = 357
-          Top = 283
-          Width = 23
-          Height = 17
-          Brush.Color = 10086911
-        end
-        object Label5: TLabel
-          Left = 386
-          Top = 282
-          Width = 265
-          Height = 26
-          Caption = 'Unit distribu'#237'da apenas via .dcp da IDE (ex: DockForm, DeskUtil)'
-          WordWrap = True
-        end
-        object cbbLanguage: TComboBox
-          Left = 324
-          Top = 347
-          Width = 145
-          Height = 21
-          Style = csDropDownList
-          TabOrder = 6
-          OnChange = cbbLanguageChange
-        end
-        object grpSearchAlgorithm: TRadioGroup
-          Left = 324
-          Top = 20
-          Width = 297
-          Height = 81
-          Caption = 'Algoritmo de busca por correspond'#234'ncia'
-          Items.Strings = (
-            'Default'
-            'Levenshtein')
-          TabOrder = 1
+          Cursor = crHandPoint
+          Caption = 'https://github.com/Rtrevisan20/RFindUnit'
+          Font.Charset = DEFAULT_CHARSET
+          Font.Color = clBlue
+          Font.Height = -11
+          Font.Name = 'Tahoma'
+          Font.Style = [fsItalic, fsUnderline]
+          ParentFont = False
+          OnClick = lblLinkRepoOriginalClick
         end
         object grpShotCuts: TGroupBox
           Left = 15
@@ -165,7 +117,7 @@ object frmSettings: TfrmSettings
           Width = 297
           Height = 261
           Caption = 'Organiza'#231#227'o das Uses'
-          TabOrder = 2
+          TabOrder = 1
           object lblBreakLineAt: TLabel
             Left = 15
             Top = 199
@@ -268,50 +220,137 @@ object frmSettings: TfrmSettings
             TabOrder = 8
           end
         end
-        object chkVerboseLog: TCheckBox
-          Left = 324
-          Top = 150
+        object GroupBox1: TGroupBox
+          Left = 318
+          Top = 20
           Width = 350
-          Height = 17
-          Caption = 'Log detalhado'
-          TabOrder = 6
+          Height = 169
+          Caption = 'Uses n'#227'o utilizadas'
+          TabOrder = 2
+          object Label2: TLabel
+            Left = 45
+            Top = 64
+            Width = 118
+            Height = 13
+            Caption = 'Importa'#231#227'o n'#227'o utilizada'
+          end
+          object Label3: TLabel
+            Left = 11
+            Top = 41
+            Width = 173
+            Height = 13
+            Caption = 'Significado das cores do sublinhado:'
+          end
+          object shpUnused: TShape
+            Left = 11
+            Top = 62
+            Width = 23
+            Height = 17
+            Brush.Color = 33023
+          end
+          object Shape2: TShape
+            Left = 11
+            Top = 92
+            Width = 23
+            Height = 17
+            Brush.Color = clSilver
+          end
+          object Label4: TLabel
+            Left = 45
+            Top = 87
+            Width = 297
+            Height = 26
+            Caption = 
+              'Unit n'#227'o indexada: s'#243' existe o .dcu ou o fonte est'#225' fora'#10'do Libr' +
+              'ary/Browsing Path. N'#227'o '#233' poss'#237'vel verificar se '#233' usada.'
+          end
+          object Label5: TLabel
+            Left = 45
+            Top = 118
+            Width = 265
+            Height = 26
+            Caption = 'Unit distribu'#237'da apenas via .dcp da IDE (ex: DockForm, DeskUtil)'
+            WordWrap = True
+          end
+          object Shape3: TShape
+            Left = 11
+            Top = 123
+            Width = 23
+            Height = 17
+            Brush.Color = 10086911
+          end
+          object chbEnableHighlight: TCheckBox
+            Left = 11
+            Top = 18
+            Width = 331
+            Height = 17
+            Caption = 'Habilitar destaque de units n'#227'o utilizadas (underline no c'#243'digo)'
+            TabOrder = 0
+          end
         end
-        object lblMaxResults: TLabel
-          Left = 483
-          Top = 333
-          Width = 110
-          Height = 13
-          Caption = 'Max. de resultados:'
-        end
-        object edtMaxResults: TEdit
-          Left = 483
-          Top = 347
-          Width = 60
-          Height = 21
-          NumbersOnly = True
-          TabOrder = 7
-        end
-        object btnCreateProjectConfiguration: TButton
-          Left = 483
-          Top = 377
-          Width = 192
-          Height = 25
-          Caption = 'Criar configura'#231#227'o para este projeto'
-          TabOrder = 4
-          OnClick = btnCreateProjectConfigurationClick
-        end
-        object chbEnableHighlight: TCheckBox
-          Left = 324
-          Top = 129
+        object GroupBox2: TGroupBox
+          Left = 318
+          Top = 192
           Width = 350
-          Height = 17
-          Caption = 'Habilitar destaque de units n'#227'o utilizadas (underline no c'#243'digo)'
-          TabOrder = 5
+          Height = 177
+          Caption = 'Mais op'#231#245'es'
+          TabOrder = 3
+          object lblLanguage: TLabel
+            Left = 7
+            Top = 11
+            Width = 36
+            Height = 13
+            Caption = 'Idioma:'
+          end
+          object lblMaxResults: TLabel
+            Left = 162
+            Top = 11
+            Width = 96
+            Height = 13
+            Caption = 'Max. de resultados:'
+          end
+          object chkVerboseLog: TCheckBox
+            Left = 7
+            Top = 54
+            Width = 329
+            Height = 17
+            Caption = 'Log detalhado'
+            TabOrder = 0
+          end
+          object cbbLanguage: TComboBox
+            Left = 7
+            Top = 27
+            Width = 145
+            Height = 21
+            Style = csDropDownList
+            TabOrder = 1
+            OnChange = cbbLanguageChange
+          end
+          object edtMaxResults: TEdit
+            Left = 162
+            Top = 27
+            Width = 95
+            Height = 21
+            NumbersOnly = True
+            TabOrder = 2
+          end
+          object btnCreateProjectConfiguration: TButton
+            Left = 141
+            Top = 149
+            Width = 206
+            Height = 25
+            Caption = 'Criar configura'#231#227'o para o projeto atual'
+            TabOrder = 3
+            OnClick = btnCreateProjectConfigurationClick
+          end
         end
       end
     end
     object tsAutoImport: TTabSheet
       Caption = 'Importa'#231#227'o Autom'#225'tica'
+      DesignSize = (
+        683
+        409)
       object grdAutoImport: TStringGrid
         Left = 0
         Top = 48
@@ -375,12 +414,22 @@ object frmSettings: TfrmSettings
     object tsUnusedUses: TTabSheet
       Caption = 'Uses n'#227'o utilizados'
       ImageIndex = 2
+      DesignSize = (
+        683
+        409)
       object lblUnusedRules: TLabel
         Left = 4
         Top = 4
-        Width = 600
+        Width = 68
         Height = 13
         Caption = 'Regras extras'
+      end
+      object lblIgnoredUses: TLabel
+        Left = 4
+        Top = 168
+        Width = 74
+        Height = 13
+        Caption = 'Units ignoradas'
       end
       object mmoUnusedRules: TMemo
         Left = 0
@@ -390,13 +439,6 @@ object frmSettings: TfrmSettings
         Anchors = [akLeft, akTop, akRight]
         ScrollBars = ssBoth
         TabOrder = 1
-      end
-      object lblIgnoredUses: TLabel
-        Left = 4
-        Top = 168
-        Width = 600
-        Height = 13
-        Caption = 'Units ignoradas'
       end
       object mmoIgnoreUses: TMemo
         Left = 0
@@ -419,6 +461,9 @@ object frmSettings: TfrmSettings
     Align = alBottom
     BevelOuter = bvNone
     TabOrder = 1
+    DesignSize = (
+      691
+      41)
     object btnSave: TButton
       Left = 512
       Top = 8

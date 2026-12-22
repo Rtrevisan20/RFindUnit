@@ -322,7 +322,6 @@ var
   Results: TStringList;
   Calc: TResultImportanceCalculator;
 begin
-  GlobalSettings.UseDefaultSearchMatch := True;
   Results := TStringList.Create;
   Calc := TResultImportanceCalculator.Create;
   try
@@ -332,6 +331,15 @@ begin
     Calc.Config(Results, 'TForm');
     Calc.Process;
     Eq(1, Calc.MostRelevantIdx, 'exact element name wins');
+
+    // Partial name: the unit name length must not decide the tie.
+    Results.Clear;
+    Results.Add('Data.DB.TStringField.* - Class');
+    Results.Add('System.Classes.TStrings.* - Class');
+    Results.Add('System.Classes.TStringList.* - Class');
+    Calc.Config(Results, 'TStrin');
+    Calc.Process;
+    Eq(1, Calc.MostRelevantIdx, 'shortest element name wins');
   finally
     Calc.Free;
     Results.Free;

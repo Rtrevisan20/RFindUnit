@@ -5,8 +5,7 @@ interface
 uses
   HDFindUnit.Model.Settings,
 
-  Classes,
-  Math;
+  Classes;
 
 type
   TResultImportanceCalculator = class(TObject)
@@ -19,7 +18,6 @@ type
     function GetCurClass(ClassName: string): string;
     function GetPointsForItem(Item: string): Integer;
 
-    function LevenshteinDistance(Item1, Item2: string): integer;
     function RodrigoDistanceCalculator(Item1, Item2: string): Integer;
   public
     procedure Config(Results: TStrings; BaseSearchString: string);
@@ -38,58 +36,6 @@ uses
   SysUtils;
 
 { TResultImportanceCalculator }
-
-
-function TResultImportanceCalculator.LevenshteinDistance(Item1, Item2: string): integer;
-var
-  d : array of array of integer;
-  i,j,cost : integer;
-begin
-  {
-  Compute the edit-distance between two strings.
-  Algorithm and description may be found at either of these two links:
-  http://en.wikipedia.org/wiki/Levenshtein_distance
-  http://www.google.com/search?q=Levenshtein+distance
-  }
-
-  //initialize our cost array
-  SetLength(d,Length(Item1)+1);
-  for i := Low(d) to High(d) do begin
-    SetLength(d[i],Length(Item2)+1);
-  end;
-
-  for i := Low(d) to High(d) do begin
-    d[i,0] := i;
-    for j := Low(d[i]) to High(d[i]) do begin
-      d[0,j] := j;
-    end;
-  end;
-
-  //store our costs in a 2-d grid
-  for i := Low(d)+1 to High(d) do begin
-    for j := Low(d[i])+1 to High(d[i]) do begin
-      if Item1[i] = Item2[j] then begin
-        cost := 0;
-      end
-      else begin
-        cost := 1;
-      end;
-
-      //to use "Min", add "Math" to your uses clause!
-      d[i,j] := Min(Min(
-                 d[i-1,j]+1,      //deletion
-                 d[i,j-1]+1),     //insertion
-                 d[i-1,j-1]+cost  //substitution
-                 );
-    end;  //for j
-  end;  //for i
-
-  //now that we've stored the costs, return the final one
-  Result := d[Length(Item1),Length(Item2)];
-
-  //dynamic arrays are reference counted.
-  //no need to deallocate them
-end;
 
 
 procedure TResultImportanceCalculator.Config(Results: TStrings; BaseSearchString: string);
@@ -118,27 +64,8 @@ begin
 end;
 
 function TResultImportanceCalculator.GetPointsForItem(Item: string): Integer;
-var
-  ElementName: string;
-  P: Integer;
 begin
-  if GlobalSettings.UseDefaultSearchMatch then
-    Result := RodrigoDistanceCalculator(Item, FBaseSearchString)
-  else
-  begin
-    // "Unit.Element - Type": compare only the element name. Levenshtein is
-    // a distance (smaller = better) while Process keeps the HIGHEST points,
-    // so the distance is negated.
-    ElementName := Item;
-    P := Pos(' - ', ElementName);
-    if P > 0 then
-      ElementName := Copy(ElementName, 1, P - 1);
-    ElementName := StringReplace(ElementName, '.*', '', [rfReplaceAll]);
-    P := LastDelimiter('.', ElementName);
-    if P > 0 then
-      ElementName := Copy(ElementName, P + 1, MaxInt);
-    Result := -LevenshteinDistance(UpperCase(ElementName), UpperCase(FBaseSearchString));
-  end;
+  Result := RodrigoDistanceCalculator(Item, FBaseSearchString);
 end;
 
 function UsageBonus(const Item: string; MaxBonus, PerUse: Integer): Integer;
@@ -165,12 +92,9 @@ begin
   for iItem := 0 to FResult.Count -1 do
   begin
     CurPoints := GetPointsForItem(FResult[iItem]);
-    // Default match: tiers are 1000/100 apart, so up to 90 points only
-    // reorders items of the same tier. Levenshtein: up to 2 edits.
-    if GlobalSettings.UseDefaultSearchMatch then
-      Inc(CurPoints, UsageBonus(FResult[iItem], 90, 15))
-    else
-      Inc(CurPoints, UsageBonus(FResult[iItem], 2, 1));
+    // Tiers are 1000/100 apart, so up to 90 points only reorders items of
+    // the same tier.
+    Inc(CurPoints, UsageBonus(FResult[iItem], 90, 15));
     if CurPoints > MostImportantItemPoints then
     begin
       MostImportantItemPoints := CurPoints;
@@ -183,6 +107,7 @@ function TResultImportanceCalculator.RodrigoDistanceCalculator(Item1,
   Item2: string): Integer;
 var
   FullClass: string;
+  ElementLength: Integer;
 
   function MatchesFullName: Boolean;
   begin
@@ -196,10 +121,14 @@ var
   end;
 
 begin
+  // Ties are broken by the element name length only: counting the whole
+  // text made short unit names win ("Data.DB.TStringField" over
+  // "System.Classes.TStrings" when searching "TStrin").
+  ElementLength := Length(GetCurClass(Item1));
   FullClass := '.' + Item2;
   if TextExists(FullClass, Item1, True) then
   begin
-    Result := 1000 + (1000 - Length(Item1));
+    Result := 1000 + (1000 - ElementLength);
 
     if MatchesFullName then
        Inc(Result, 100);
@@ -209,7 +138,7 @@ begin
   end
   else if TextExists(FullClass, Item1, False) then
   begin
-    Result := 100 + (100 - Length(Item1));
+    Result := 100 + (100 - ElementLength);
 
     if MatchesFullName then
        Inc(Result, 50);
@@ -219,7 +148,7 @@ begin
   end
   else
   begin
-    Result := 0 - Length(Item1);
+    Result := 0 - ElementLength;
 
     if MatchesFullName then
        Inc(Result, 5);

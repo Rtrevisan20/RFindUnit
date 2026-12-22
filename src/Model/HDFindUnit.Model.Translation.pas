@@ -39,6 +39,9 @@ type
     txSettingsShortcuts,
     txSettingsAutoImport,
     txSettingsUnusedUses,
+    txSettingsMoreOptions,
+    txSettingsRepoOriginal,
+    txSettingsRepoFork,
     txSettingsLanguage,
     txSettingsEnabled,
     txSettingsOpenConfigFile,
@@ -74,7 +77,6 @@ type
     txMenuRemoveUnusedUses,
     txSettingsVerboseLog,
     txSettingsMaxResults,
-    txSettingsMatchAlgorithm,
     txSettingsRememberChoices,
     txSettingsOrganizeUses,
     txFormSearchTitle,
@@ -126,6 +128,9 @@ const
     {SettingsShortcuts} 'Atalhos',
     {SettingsAutoImport} 'Importação Automática',
     {SettingsUnusedUses} 'Uses não utilizados',
+    {SettingsMoreOptions} 'Mais opções',
+    {SettingsRepoOriginal} 'Repositório original',
+    {SettingsRepoFork} 'Repositório fork',
     {SettingsLanguage} 'Idioma',
     {SettingsEnabled} 'Importar units automaticamente ao compilar com erro',
     {SettingsOpenConfigFile} 'Abrir arquivo de configurações',
@@ -162,7 +167,6 @@ const
     {MenuRemoveUnusedUses} 'Remover uses não utilizadas',
     {SettingsVerboseLog} 'Log detalhado (diagnóstico)',
     {SettingsMaxResults} 'Máx. de resultados na busca:',
-    {SettingsMatchAlgorithm} 'Algoritmo de busca por correspondência',
     {SettingsRememberChoices} 'Armazene opções para usar na importação automática (Ctrl + Shift + I)',
     {SettingsOrganizeUses} 'Organizar uses (Ctrl + Shift + U)',
     {FormSearchTitle} 'Pesquisar Units',
@@ -212,6 +216,9 @@ const
     {SettingsShortcuts} 'Shortcuts',
     {SettingsAutoImport} 'Auto Import',
     {SettingsUnusedUses} 'Unused Uses',
+    {SettingsMoreOptions} 'More options',
+    {SettingsRepoOriginal} 'Original repository',
+    {SettingsRepoFork} 'Fork repository',
     {SettingsLanguage} 'Language',
     {SettingsEnabled} 'Import units automatically when the build fails',
     {SettingsOpenConfigFile} 'Open configuration file',
@@ -248,7 +255,6 @@ const
     {MenuRemoveUnusedUses} 'Remove Unused Uses',
     {SettingsVerboseLog} 'Verbose log (diagnostics)',
     {SettingsMaxResults} 'Max. search results:',
-    {SettingsMatchAlgorithm} 'Match search algorithm',
     {SettingsRememberChoices} 'Remember choices for auto import (Ctrl + Shift + I)',
     {SettingsOrganizeUses} 'Organize uses (Ctrl + Shift + U)',
     {FormSearchTitle} 'Find Units',
@@ -304,6 +310,9 @@ type
     function GetSettingsShortcuts: string;
     function GetSettingsAutoImport: string;
     function GetSettingsUnusedUses: string;
+    function GetSettingsMoreOptions: string;
+    function GetSettingsRepoOriginal: string;
+    function GetSettingsRepoFork: string;
     function GetSettingsLanguage: string;
     function GetSettingsEnabled: string;
     function GetSettingsOpenConfigFile: string;
@@ -339,7 +348,6 @@ type
     function GetMenuRemoveUnusedUses: string;
     function GetSettingsVerboseLog: string;
     function GetSettingsMaxResults: string;
-    function GetSettingsMatchAlgorithm: string;
     function GetSettingsRememberChoices: string;
     function GetSettingsOrganizeUses: string;
     function GetFormSearchTitle: string;
@@ -453,6 +461,9 @@ function TTranslation.GetSettingsGeneral: string; begin Result := Text(txSetting
 function TTranslation.GetSettingsShortcuts: string; begin Result := Text(txSettingsShortcuts); end;
 function TTranslation.GetSettingsAutoImport: string; begin Result := Text(txSettingsAutoImport); end;
 function TTranslation.GetSettingsUnusedUses: string; begin Result := Text(txSettingsUnusedUses); end;
+function TTranslation.GetSettingsMoreOptions: string; begin Result := Text(txSettingsMoreOptions); end;
+function TTranslation.GetSettingsRepoOriginal: string; begin Result := Text(txSettingsRepoOriginal); end;
+function TTranslation.GetSettingsRepoFork: string; begin Result := Text(txSettingsRepoFork); end;
 function TTranslation.GetSettingsLanguage: string; begin Result := Text(txSettingsLanguage); end;
 function TTranslation.GetSettingsEnabled: string; begin Result := Text(txSettingsEnabled); end;
 function TTranslation.GetSettingsOpenConfigFile: string; begin Result := Text(txSettingsOpenConfigFile); end;
@@ -496,7 +507,6 @@ end;
 function TTranslation.GetMenuRemoveUnusedUses: string; begin Result := Text(txMenuRemoveUnusedUses); end;
 function TTranslation.GetSettingsVerboseLog: string; begin Result := Text(txSettingsVerboseLog); end;
 function TTranslation.GetSettingsMaxResults: string; begin Result := Text(txSettingsMaxResults); end;
-function TTranslation.GetSettingsMatchAlgorithm: string; begin Result := Text(txSettingsMatchAlgorithm); end;
 function TTranslation.GetSettingsRememberChoices: string; begin Result := Text(txSettingsRememberChoices); end;
 function TTranslation.GetSettingsOrganizeUses: string; begin Result := Text(txSettingsOrganizeUses); end;
 function TTranslation.GetFormSearchTitle: string; begin Result := Text(txFormSearchTitle); end;

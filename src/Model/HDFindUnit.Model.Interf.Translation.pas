@@ -35,6 +35,9 @@ type
     function GetSettingsShortcuts: string;
     function GetSettingsAutoImport: string;
     function GetSettingsUnusedUses: string;
+    function GetSettingsMoreOptions: string;
+    function GetSettingsRepoOriginal: string;
+    function GetSettingsRepoFork: string;
     function GetSettingsLanguage: string;
     function GetSettingsEnabled: string;
     function GetSettingsOpenConfigFile: string;
@@ -70,7 +73,6 @@ type
     function GetMenuRemoveUnusedUses: string;
     function GetSettingsVerboseLog: string;
     function GetSettingsMaxResults: string;
-    function GetSettingsMatchAlgorithm: string;
     function GetSettingsRememberChoices: string;
     function GetSettingsOrganizeUses: string;
 

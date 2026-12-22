@@ -55,7 +55,6 @@ type
     tsGeneral: TTabSheet;
     grpGeneralSettings: TGroupBox;
     btn1: TButton;
-    grpSearchAlgorithm: TRadioGroup;
     grpShotCuts: TGroupBox;
     chkMemorize: TCheckBox;
     chkOrganizeUses: TCheckBox;
@@ -64,7 +63,7 @@ type
     chkSortAfterAdding: TCheckBox;
     chkBreakline: TCheckBox;
     chkBlankLineBtwNamespace: TCheckBox;
-    lblLink: TLabel;
+    lblLinkRepoOriginal: TLabel;
     chbOrganizeUsesAfterInsertingNewUsesUnit: TCheckBox;
     medtBreakUsesLineAtPosition: TMaskEdit;
     lblBreakLineAt: TLabel;
@@ -93,13 +92,18 @@ type
     pnlButtons: TPanel;
     btnSave: TButton;
     btnCancel: TButton;
+    GroupBox1: TGroupBox;
+    GroupBox2: TGroupBox;
+    Label1: TLabel;
+    Label10: TLabel;
+    lblLinkRepoFork: TLabel;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
     procedure btn1Click(Sender: TObject);
     procedure chkBreaklineClick(Sender: TObject);
     procedure chkSortAfterAddingClick(Sender: TObject);
-    procedure lblLinkClick(Sender: TObject);
+    procedure lblLinkRepoOriginalClick(Sender: TObject);
     procedure pgcMainChange(Sender: TObject);
     procedure btnCreateProjectConfigurationClick(Sender: TObject);
     procedure cbbLanguageChange(Sender: TObject);
@@ -159,7 +163,6 @@ begin
   FSettings.SortUsesAfterAdding := chkSortAfterAdding.Checked;
   FSettings.SortUsesByLevel := chkSortUsesByLevel.Checked;
   FSettings.BlankLineBtwNameScapes := chkBlankLineBtwNamespace.Checked;
-  FSettings.UseDefaultSearchMatch := grpSearchAlgorithm.ItemIndex = 0;
   FSettings.OrganizeUsesAfterAddingNewUsesUnit := chbOrganizeUsesAfterInsertingNewUsesUnit.Checked;
   // Invalid or too small values keep the previous setting (StrToInt raised
   // inside FormDestroy).
@@ -328,11 +331,6 @@ begin
   chkVerboseLog.Checked := FSettings.VerboseLog;
   edtMaxResults.Text := IntToStr(FSettings.MaxResults);
 
-  if FSettings.UseDefaultSearchMatch then
-    grpSearchAlgorithm.ItemIndex := 0
-  else
-    grpSearchAlgorithm.ItemIndex := 1;
-
   ToggleEnableItems;
 end;
 
@@ -394,7 +392,6 @@ begin
 {$ELSE}
   Shape3.Brush.Color := RFUWarningColor;
 {$ENDIF}
-  grpSearchAlgorithm.Caption := Translation.GetSettingsMatchAlgorithm;
   chkMemorize.Caption := Translation.GetSettingsRememberChoices;
   chkOrganizeUses.Caption := Translation.GetSettingsOrganizeUses;
   btnSave.Caption := Translation.GetSettingsSave;
@@ -402,6 +399,10 @@ begin
   lblIgnoredUses.Caption := Translation.GetSettingsIgnoredUses;
   chkVerboseLog.Caption := Translation.GetSettingsVerboseLog;
   lblMaxResults.Caption := Translation.GetSettingsMaxResults;
+  GroupBox1.Caption := Translation.GetSettingsUnusedUses;
+  GroupBox2.Caption := Translation.GetSettingsMoreOptions;
+  Label1.Caption := Translation.GetSettingsRepoOriginal;
+  Label10.Caption := Translation.GetSettingsRepoFork;
   btnCancel.Caption := Translation.GetSettingsCancel;
 
   ConfigurePages;
@@ -501,11 +502,12 @@ begin
 end;
 
 
-procedure TfrmSettings.lblLinkClick(Sender: TObject);
+procedure TfrmSettings.lblLinkRepoOriginalClick(Sender: TObject);
 var
   Link: string;
 begin
-  Link := 'https://github.com/rfrezino/RFindUnit';
+  // Shared by both repository links: each label shows its own URL.
+  Link := (Sender as TLabel).Caption;
 {$IFDEF FPC}
   OpenDocument(Link);
 {$ELSE}
