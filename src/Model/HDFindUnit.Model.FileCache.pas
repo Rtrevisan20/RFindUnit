@@ -4,10 +4,6 @@ interface
 
 uses
   HDFindUnit.Model.PasParser,
-  HDFindUnit.Model.SearchStringCache,
-
-  HDFindUnit.Model.Interf.SearchStringCache,
-
   Classes,
   Generics.Collections,
   SyncObjs;
@@ -45,8 +41,6 @@ type
 
   TUnitsController = class(TObject)
   private
-    FFullMatchSearchCache: ISearchStringCache;
-    FMatchSearchCache: ISearchStringCache;
 
     FUnits: TUnits;
 
@@ -61,7 +55,6 @@ type
     destructor Destroy; override;
 
     function GetFindInfo(const SearchString: string): TStringList;
-    function GetFindInfoFullMatch(const SearchString: string): TStringList;
     function GetElementMatches(const ElementName: string): TStringList;
 
     function GetPasFile(FilePath: string): TPasFile;
@@ -113,7 +106,6 @@ end;
 { TUnitUpdateController }
 constructor TUnitsController.Create;
 begin
-  FFullMatchSearchCache := TSearchStringCache.Create;
   FElementIndex := TDictionary<string, TStringList>.Create;
   FRc := SyncObjs.TCriticalSection.Create;
   inherited;
@@ -160,30 +152,7 @@ begin
       Exit(TStringList.Create);
     Search := TSearchString.Create(FUnits);
     try
-      Search.MatchCache := FMatchSearchCache;
       Result := Search.GetMatch(SearchString);
-    finally
-      Search.Free;
-    end;
-  finally
-    FRc.Release;
-  end;
-end;
-
-function TUnitsController.GetFindInfoFullMatch(const SearchString: string): TStringList;
-var
-  Search: TSearchString;
-begin
-  // Locked: a background scan may replace FUnits (SetUnits) while the UI
-  // thread searches, and the old TUnits is reused/freed by the worker.
-  FRc.Acquire;
-  try
-    if FUnits = nil then
-      Exit(TStringList.Create);
-    Search := TSearchString.Create(FUnits);
-    try
-      Search.FullMatchCache := FFullMatchSearchCache;
-      Result := Search.GetFullMatch(SearchString);
     finally
       Search.Free;
     end;
@@ -319,8 +288,6 @@ begin
   FRc.Acquire;
   try
     FUnits := Value;
-    FMatchSearchCache := TSearchStringCache.Create;
-    FFullMatchSearchCache := TSearchStringCache.Create;
     BuildElementIndex;
   finally
     FRc.Release;

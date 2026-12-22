@@ -67,8 +67,6 @@ contains
   HDFindUnit.View.PaintUnusedUses in '..\..\src\View\HDFindUnit.View.PaintUnusedUses.pas',
   HDFindUnit.Model.ImageRepository in '..\..\src\Model\HDFindUnit.Model.ImageRepository.pas',
   HDFindUnit.Model.SVGConsts in '..\..\src\Model\HDFindUnit.Model.SVGConsts.pas',
-  HDFindUnit.Model.SearchStringCache in '..\..\src\Model\HDFindUnit.Model.SearchStringCache.pas',
-  HDFindUnit.Model.Interf.SearchStringCache in '..\..\src\Model\HDFindUnit.Model.Interf.SearchStringCache.pas',
   HDFindUnit.View.FormSearch in '..\..\src\View\HDFindUnit.View.FormSearch.pas' {frmFindUnit},
   HDFindUnit.Model.Interf.Translation in '..\..\src\Model\HDFindUnit.Model.Interf.Translation.pas',
   HDFindUnit.Model.Translation in '..\..\src\Model\HDFindUnit.Model.Translation.pas',

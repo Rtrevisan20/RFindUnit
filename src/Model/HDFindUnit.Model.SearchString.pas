@@ -7,7 +7,6 @@ uses
   HDFindUnit.Model.FileCache,
   HDFindUnit.Model.Header,
   HDFindUnit.Model.PasParser,
-  HDFindUnit.Model.Interf.SearchStringCache,
   Classes,
   Generics.Collections,
   SyncObjs;
@@ -17,8 +16,6 @@ type
   private
     FRcSearch: TCriticalSection;
     FCandidates: TUnits;
-    FSearchStringCache: ISearchStringCache;
-    FMatchCache: ISearchStringCache;
 
     function FoundAllEntries(Entries: TStringList; const Text: string): Boolean;
 
@@ -29,10 +26,6 @@ type
     destructor Destroy; override;
 
     function GetMatch(const SearchString: string): TStringList;
-    function GetFullMatch(const SearchString: string): TStringList;
-
-    property FullMatchCache: ISearchStringCache read FSearchStringCache write FSearchStringCache;
-    property MatchCache: ISearchStringCache read FMatchCache write FMatchCache;
   end;
 
 implementation
@@ -70,61 +63,14 @@ begin
   end;
 end;
 
-function TSearchString.GetFullMatch(const SearchString: string): TStringList;
-var
-  I: Integer;
-  Line: string;
-  UpSS: string;
-  Local: TStringList;
-begin
-  if SearchString = '' then
-  begin
-    Result := TStringList.Create;
-    Exit;
-  end;
-
-  if Assigned(FSearchStringCache) and FSearchStringCache.GetMatch(SearchString, Result) then
-    Exit;
-
-  UpSS := AnsiUpperCase(SearchString);
-  Result := GetMatch('.' + SearchString + '.');
-  if Result.Count = 0 then
-    Result := GetMatch(SearchString);
-
-  for I := Result.Count - 1 downto 0 do
-  begin
-    Line := AnsiUpperCase(Result[I]);
-
-    if (Pos(UpSS + '.', Line) = 1)
-      or (Pos('.' + UpSS + '.', Line) > 0)
-      or (Pos('.' + UpSS + ' -', Line) > 0)
-      or ((Length(Line) >= Length(UpSS) + 1) and (Copy(Line, Length(Line) - Length(UpSS) + 1, Length(UpSS)) = UpSS) and (Line[Length(Line) - Length(UpSS)] = '.')) then
-      Continue;
-
-    Result.Delete(I);
-  end;
-
-  if FSearchStringCache <> nil then
-  begin
-    Local := TStringList.Create;
-    Local.Text := Result.Text;
-    FSearchStringCache.AddItemOnCache(SearchString, Local);
-  end;
-end;
-
 function TSearchString.GetMatch(const SearchString: string): TStringList;
 var
   Item: TPasFile;
   ItensFound: Integer;
   SearchList: TStringList;
-  SearchKey: string;
 begin
   Result := TStringList.Create;
   if SearchString = '' then
-    Exit;
-
-  SearchKey := UpperCase(SearchString);
-  if Assigned(FMatchCache) and (FMatchCache.GetMatch(SearchKey, Result)) then
     Exit;
 
   FRcSearch.Acquire;

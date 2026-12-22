@@ -96,7 +96,6 @@ type
     function PasExists(PasName: string): Boolean;
     function IsFileIndexed(FilePath: string): Boolean;
 
-    function GetFullMatch(const SearchString: string): TStringList;
     function GetElementMatches(const ElementName: string): TStringList;
     function ResolveUniqueUnit(const Identifier: string): string;
 
@@ -423,35 +422,6 @@ begin
     LoadLibraryPath;
   if not IsProjectsUnitReady then
     LoadProjectPath;
-end;
-
-function TEnvironmentController.GetFullMatch(const SearchString: string): TStringList;
-var
-  ProjectUnits: TStringList;
-  LibraryUnits: TStringList;
-begin
-  ProjectUnits := nil;
-  LibraryUnits := nil;
-  Result := TStringList.Create;
-  Result.Sorted := True;
-  Result.Duplicates := dupIgnore;
-
-  try
-    if IsProjectsUnitReady then
-    begin
-      ProjectUnits := FProjectUnits.GetFindInfoFullMatch(SearchString);
-      Result.AddStrings(ProjectUnits);
-    end;
-
-    if IsLibraryPathsUnitReady then
-    begin
-      LibraryUnits := FLibraryPath.GetFindInfoFullMatch(SearchString);
-      Result.AddStrings(LibraryUnits);
-    end;
-  finally
-    LibraryUnits.Free;
-    ProjectUnits.Free;
-  end;
 end;
 
 function TEnvironmentController.GetElementMatches(const ElementName: string): TStringList;

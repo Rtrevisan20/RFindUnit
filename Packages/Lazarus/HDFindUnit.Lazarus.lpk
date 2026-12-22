@@ -19,7 +19,7 @@
         <CompilerPath Value="$(CompPath)"/>
       </Other>
     </CompilerOptions>
-    <Files Count="58">
+    <Files Count="56">
       <Item1>
         <Filename Value="..\..\Thirdy\DelphiAST\DelphiAST.Consts.pas"/>
         <UnitName Value="DelphiAST.Consts"/>
@@ -165,94 +165,86 @@
         <UnitName Value="HDFindUnit.Model.FileCache"/>
       </Item36>
       <Item37>
-        <Filename Value="..\..\src\Model\HDFindUnit.Model.Interf.SearchStringCache.pas"/>
-        <UnitName Value="HDFindUnit.Model.Interf.SearchStringCache"/>
-      </Item37>
-      <Item38>
-        <Filename Value="..\..\src\Model\HDFindUnit.Model.SearchStringCache.pas"/>
-        <UnitName Value="HDFindUnit.Model.SearchStringCache"/>
-      </Item38>
-      <Item39>
         <Filename Value="..\..\src\Model\HDFindUnit.Model.SearchString.pas"/>
         <UnitName Value="HDFindUnit.Model.SearchString"/>
-      </Item39>
-      <Item40>
+      </Item37>
+      <Item38>
         <Filename Value="..\..\src\Model\HDFindUnit.Model.DelphiVlcWrapper.pas"/>
         <UnitName Value="HDFindUnit.Model.DelphiVlcWrapper"/>
-      </Item40>
-      <Item41>
+      </Item38>
+      <Item39>
         <Filename Value="..\..\src\View\HDFindUnit.View.FormMessage.pas"/>
         <UnitName Value="HDFindUnit.View.FormMessage"/>
-      </Item41>
-      <Item42>
+      </Item39>
+      <Item40>
         <Filename Value="..\..\src\Utils\HDFindUnit.Utils.pas"/>
         <UnitName Value="HDFindUnit.Utils"/>
-      </Item42>
-      <Item43>
+      </Item40>
+      <Item41>
         <Filename Value="..\..\src\Model\HDFindUnit.Model.Interf.Translation.pas"/>
         <UnitName Value="HDFindUnit.Model.Interf.Translation"/>
-      </Item43>
-      <Item44>
+      </Item41>
+      <Item42>
         <Filename Value="..\..\src\Model\HDFindUnit.Model.Translation.pas"/>
         <UnitName Value="HDFindUnit.Model.Translation"/>
-      </Item44>
-      <Item45>
+      </Item42>
+      <Item43>
         <Filename Value="..\..\src\Controller\HDFindUnit.Controller.Interf.EnvironmentController.pas"/>
         <UnitName Value="HDFindUnit.Controller.Interf.EnvironmentController"/>
-      </Item45>
-      <Item46>
+      </Item43>
+      <Item44>
         <Filename Value="..\..\src\Model\HDFindUnit.Model.IncluderHandlerInc.pas"/>
         <UnitName Value="HDFindUnit.Model.IncluderHandlerInc"/>
-      </Item46>
-      <Item47>
+      </Item44>
+      <Item45>
         <Filename Value="..\..\src\Model\HDFindUnit.Model.ResultsImportanceCalculator.pas"/>
         <UnitName Value="HDFindUnit.Model.ResultsImportanceCalculator"/>
-      </Item47>
-      <Item48>
+      </Item45>
+      <Item46>
         <Filename Value="..\..\src\Model\HDFindUnit.Model.AutoImport.pas"/>
         <UnitName Value="HDFindUnit.Model.AutoImport"/>
-      </Item48>
-      <Item49>
+      </Item46>
+      <Item47>
         <Filename Value="..\..\src\Controller\HDFindUnit.Controller.OTAUtils.pas"/>
         <UnitName Value="HDFindUnit.Controller.OTAUtils"/>
-      </Item49>
-      <Item50>
+      </Item47>
+      <Item48>
         <Filename Value="..\..\src\Controller\HDFindUnit.Controller.EnvironmentController.pas"/>
         <UnitName Value="HDFindUnit.Controller.EnvironmentController"/>
-      </Item50>
-      <Item51>
+      </Item48>
+      <Item49>
         <Filename Value="..\..\src\Model\HDFindUnit.Model.FileEditor.pas"/>
         <UnitName Value="HDFindUnit.Model.FileEditor"/>
-      </Item51>
-      <Item52>
+      </Item49>
+      <Item50>
         <Filename Value="..\..\src\Model\HDFindUnit.Model.Worker.pas"/>
         <UnitName Value="HDFindUnit.Model.Worker"/>
-      </Item52>
-      <Item53>
+      </Item50>
+      <Item51>
         <Filename Value="..\..\src\View\HDFindUnit.View.FormSearch.pas"/>
         <UnitName Value="HDFindUnit.View.FormSearch"/>
-      </Item53>
-      <Item54>
+      </Item51>
+      <Item52>
         <Filename Value="..\..\src\View\HDFindUnit.View.FormSettings.pas"/>
         <UnitName Value="HDFindUnit.View.FormSettings"/>
-      </Item54>
-      <Item55>
+      </Item52>
+      <Item53>
         <Filename Value="..\..\src\Controller\HDFindUnit.Controller.Lazarus.pas"/>
         <UnitName Value="HDFindUnit.Controller.Lazarus"/>
         <HasRegisterProc Value="True"/>
-      </Item55>
-      <Item56>
+      </Item53>
+      <Item54>
         <Filename Value="..\..\src\Model\HDFindUnit.Model.UnusedUses.pas"/>
         <UnitName Value="HDFindUnit.Model.UnusedUses"/>
-      </Item56>
-      <Item57>
+      </Item54>
+      <Item55>
         <Filename Value="..\..\src\Model\HDFindUnit.Model.UnusedUsesRules.pas"/>
         <UnitName Value="HDFindUnit.Model.UnusedUsesRules"/>
-      </Item57>
-      <Item58>
+      </Item55>
+      <Item56>
         <Filename Value="..\..\src\Model\HDFindUnit.Model.UsesFormatter.pas"/>
         <UnitName Value="HDFindUnit.Model.UsesFormatter"/>
-      </Item58>
+      </Item56>
     </Files>
     <Type Value="DesignTime"/>
     <RequiredPkgs Count="3">

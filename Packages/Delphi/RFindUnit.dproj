@@ -166,8 +166,6 @@
         <DCCReference Include="..\..\src\View\HDFindUnit.View.PaintUnusedUses.pas"/>
         <DCCReference Include="..\..\src\Model\HDFindUnit.Model.ImageRepository.pas"/>
         <DCCReference Include="..\..\src\Model\HDFindUnit.Model.SVGConsts.pas"/>
-        <DCCReference Include="..\..\src\Model\HDFindUnit.Model.SearchStringCache.pas"/>
-        <DCCReference Include="..\..\src\Model\HDFindUnit.Model.Interf.SearchStringCache.pas"/>
         <DCCReference Include="..\..\src\View\HDFindUnit.View.FormSearch.pas">
             <Form>frmFindUnit</Form>
         </DCCReference>
