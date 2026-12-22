@@ -155,9 +155,6 @@ uses
 {$R *.dfm}
 {$ENDIF}
 
-const
-  IDCONT = '1';
-
 var
   CONFIG_SearchOnProjectUnits: Boolean;
   CONFIG_SearchOnLibraryPath: Boolean;

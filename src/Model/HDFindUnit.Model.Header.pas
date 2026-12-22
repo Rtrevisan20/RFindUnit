@@ -23,8 +23,6 @@ type
     Line: Integer;
   end;
 
-  TFilePath = string;
-
 var
   strListTypeDescription: array[TListType] of string;
   VERSION_STR: string;

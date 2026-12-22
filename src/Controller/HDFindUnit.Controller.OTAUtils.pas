@@ -38,7 +38,6 @@ type
   end;
 {$ENDIF}
 
-function GetVolumeLabel(const DriveChar: string): string;
 function BrowseURL(const URL: string): boolean;
 {$IFNDEF FPC}
 function GetEditView(var ASourceEditor: IOTASourceEditor; var AEditView: IOTAEditView): boolean;
@@ -884,31 +883,6 @@ begin
 end;
 {$ENDIF}
 
-{$IFNDEF FPC}
-function LongPathName(const ShortPathName: string): string;
-var
-  PIDL: PItemIDList;
-  Desktop: IShellFolder;
-  WidePathName: WideString;
-  PathBuffer: string;
-begin
-  Result := ShortPathName;
-  if Succeeded(SHGetDesktopFolder(Desktop)) then begin
-    WidePathName := ShortPathName;
-    if Succeeded(Desktop.ParseDisplayName(0, nil, PWideChar(WidePathName), ULONG(nil^), PIDL, ULONG(nil^))) then
-
-      try
-        SetLength(PathBuffer, MAX_PATH);
-        SHGetPathFromIDList(PIDL, PChar(PathBuffer));
-        Result := PChar(PathBuffer);
-
-      finally
-        CoTaskMemFree(PIDL);
-      end;
-  end;
-end;
-{$ENDIF}
-
 function GetEnvVarValue(const AVarName: string): string;
 var
   LBufSize: Integer;
@@ -920,19 +894,6 @@ begin
   end
   else
     Result := '';
-end;
-
-function GetVolumeLabel(const DriveChar: string): string;
-var
-  NotUsed: DWORD;
-  VolumeFlags: DWORD;
-  VolumeSerialNumber: DWORD;
-  Buf: array[0..MAX_PATH] of Char;
-begin
-  GetVolumeInformation(PChar(DriveChar), Buf, MAX_PATH, @VolumeSerialNumber, NotUsed, VolumeFlags, nil, 0);
-
-  SetString(Result, Buf, StrLen(Buf)); { Set return result }
-  Result := AnsiUpperCase(Result);
 end;
 
 {$IFDEF FPC}

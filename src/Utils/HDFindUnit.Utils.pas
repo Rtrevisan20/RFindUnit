@@ -51,19 +51,13 @@ function Fetch(
     const ACaseSensitive: Boolean = False
 ): string; inline;
 
-function IsProcessRunning(const AExeFileName: string): Boolean;
-function GetHashCodeFromStr(Str: PChar): Integer;
 function TextExists(SubStr, Str: string; CaseSensitive: Boolean = true): Boolean; inline;
 
 procedure GetUnitFromSearchSelection(SearchSelection: string; out UnitName, ClassName: string);
 
-function DictionaryToString(Dir: TDictionary<string, string>): string;
-
 function RemoveDelphiComments(const Line: string): string;
 
 function FindSemicolonExcludingComments(const Line: string): Integer;
-
-function UncommentLine(const Line: string): string;
 
 // Replaces comments ({ }, (* *), //) and string literals of a line with spaces,
 // keeping the same length (positions are preserved). State carries an open
@@ -89,20 +83,7 @@ uses
   Classes,
   SysUtils,
   Types
-  {$IFDEF FPC}, Windows{$ELSE}, System.Masks, System.IOUtils, Winapi.TlHelp32, Winapi.Windows{$ENDIF};
-
-function DictionaryToString(Dir: TDictionary<string, string>): string;
-var
-  Value: string;
-begin
-  Result := '';
-
-  if Dir = nil then
-    Exit;
-
-  for Value in Dir.Values do
-    Result := Result + Value + ',';
-end;
+  {$IFDEF FPC}, Windows{$ELSE}, System.Masks, System.IOUtils, Winapi.Windows{$ENDIF};
 
 procedure GetUnitFromSearchSelection(SearchSelection: string; out UnitName, ClassName: string);
 var
@@ -147,65 +128,6 @@ begin
   else
     Result := Pos(UpperCase(SubStr), UpperCase(Str)) > 0
 end;
-
-function GetHashCodeFromStr(Str: PChar): Integer;
-var
-  Off, Len, Skip, I: Integer;
-begin
-  Result := 0;
-  Off := 1;
-  Len := StrLen(Str);
-  if Len < 16 then
-    for I := (Len - 1) downto 0 do begin
-      Result := (Result * 37) + Ord(Str[Off]);
-      Inc(Off);
-    end
-  else begin
-    { Only sample some characters }
-    Skip := Len div 8;
-    I := Len - 1;
-    while I >= 0 do begin
-      Result := (Result * 39) + Ord(Str[Off]);
-      Dec(I, Skip);
-      Inc(Off, Skip);
-    end;
-  end;
-end;
-
-function IsProcessRunning(const AExeFileName: string): Boolean;
-{$IFDEF FPC}
-begin
-  Result := False;
-end;
-{$ELSE}
-var
-  Continuar: BOOL;
-  SnapshotHandle: THandle;
-  Entry: TProcessEntry32;
-begin
-  Result := False;
-  SnapshotHandle := CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-  if SnapshotHandle = INVALID_HANDLE_VALUE then
-    Exit;
-  try
-    try
-      Entry.dwSize := SizeOf(Entry);
-      Continuar := Process32First(SnapshotHandle, Entry);
-      while Continuar do begin
-        if ((UpperCase(ExtractFileName(Entry.szExeFile)) = UpperCase(AExeFileName))
-            or (UpperCase(Entry.szExeFile) = UpperCase(AExeFileName))) then
-          Exit(True);
-        Continuar := Process32Next(SnapshotHandle, Entry);
-      end;
-    except
-      Result := False;
-    end;
-  finally
-    // Always closed (it leaked when an exception was raised).
-    CloseHandle(SnapshotHandle);
-  end;
-end;
-{$ENDIF}
 
 function FetchCaseInsensitive(var AInput: string; const ADelim: string; const ADelete: Boolean): string; inline;
 var
@@ -762,70 +684,6 @@ begin
       end
       else if (Line[I] = '/') and (I < Length(Line)) and (Line[I + 1] = '/') then
         Exit;
-    end;
-    Inc(I);
-  end;
-end;
-
-function UncommentLine(const Line: string): string;
-var
-  I: Integer;
-  InBrace, InParen, InSlash: Boolean;
-  StartPos: Integer;
-  Before, Between, After: string;
-begin
-  Result := Line;
-  I := 1;
-  InBrace := False;
-  InParen := False;
-  InSlash := False;
-  StartPos := 0;
-
-  while I <= Length(Result) do
-  begin
-    if InBrace then
-    begin
-      if Result[I] = '}' then
-      begin
-        Before := Copy(Result, 1, StartPos - 1);
-        Between := Copy(Result, StartPos + 1, I - StartPos - 1);
-        After := Copy(Result, I + 1, MaxInt);
-        Exit(Trim(Before + Between + After));
-      end;
-    end
-    else if InParen then
-    begin
-      if (Result[I] = '*') and (I < Length(Result)) and (Result[I + 1] = ')') then
-      begin
-        Before := Copy(Result, 1, StartPos - 1);
-        Between := Copy(Result, StartPos + 2, I - StartPos - 2);
-        After := Copy(Result, I + 2, MaxInt);
-        Exit(Trim(Before + Between + After));
-      end;
-    end
-    else if InSlash then
-    begin
-      Before := Copy(Result, 1, StartPos - 1);
-      After := Copy(Result, StartPos + 2, MaxInt);
-      Exit(Trim(Before + After));
-    end
-    else
-    begin
-      if Result[I] = '{' then
-      begin
-        InBrace := True;
-        StartPos := I;
-      end
-      else if (I < Length(Result)) and (Result[I] = '(') and (Result[I + 1] = '*') then
-      begin
-        InParen := True;
-        StartPos := I;
-      end
-      else if (I < Length(Result)) and (Result[I] = '/') and (Result[I + 1] = '/') then
-      begin
-        InSlash := True;
-        StartPos := I;
-      end;
     end;
     Inc(I);
   end;

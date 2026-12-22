@@ -22,7 +22,6 @@ type
     pnMsg   : TPanel;
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
     procedure FormCreate(Sender: TObject);
-    procedure Button1Click(Sender: TObject);
     procedure tmrCloseTimer(Sender: TObject);
   private
     procedure PrintOnCanvas(Sender: TObject);
@@ -93,11 +92,6 @@ end;
 {$ELSE}
 {$R *.dfm}
 {$ENDIF}
-
-procedure TfrmMessage.Button1Click(Sender: TObject);
-begin
-  PrintOnCanvas(Sender);
-end;
 
 procedure TfrmMessage.ConfigMsg;
 var

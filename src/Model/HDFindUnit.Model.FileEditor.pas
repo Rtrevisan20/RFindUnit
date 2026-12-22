@@ -32,7 +32,6 @@ type
     FUsesPosition: TCharPosition;
     FRegionPosition: TCharPosition;
     FFullFileText: TStringList;
-    FMaskedText: TStringList;
     // Where RemoveAllSection removed the old uses block (-1 = none) and
     // whether a blank line before it was removed too. Used to put the
     // rewritten block back exactly in place.
@@ -657,7 +656,6 @@ var
   SpacePos: Integer;
 begin
   FFullFileText := FullFileText;
-  FMaskedText := MaskedText;
   FInsertLine := -1;
   FBlankBefore := False;
   FUses.Clear;
