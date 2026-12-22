@@ -47,12 +47,12 @@ type
     btnRefreshProject: TSpeedButton;
     btnRefreshLibraryPath: TSpeedButton;
     btnAdd: TButton;
+{$IFDEF FPC}
+    // Delphi: the settings button is created in code (FBtnSettings).
     btnConfig: TButton;
+{$ENDIF}
     pnlMsg: TPanel;
     lblMessage: TLabel;
-{$IFNDEF FPC}
-    ilImages: TImageList;
-{$ENDIF}
     procedure FormShow(Sender: TObject);
     procedure edtSearchKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure btnAddClick(Sender: TObject);
@@ -78,6 +78,11 @@ type
     FFileEditor: TSourceFileEditor;
 {$IFNDEF FPC}
     FfrmConfig: TfrmSettings;
+    // Settings button with the SVG gear (Resources\settings.svg), created in
+    // code: the VCL button cannot draw SVG.
+    FBtnSettings: TSpeedButton;
+    FSettingsImages: TImageList;
+    procedure CreateSettingsButton;
 {$ENDIF}
 
     procedure AddUnit;
@@ -140,6 +145,7 @@ uses
   SysUtils
 {$IFNDEF FPC}
   ,ToolsAPI
+  ,HDFindUnit.Model.ImageRepository
   ,Winapi.Messages
 {$ENDIF};
 
@@ -524,6 +530,52 @@ begin
 end;
 
 {$IFNDEF FPC}
+procedure TfrmFindUnit.CreateSettingsButton;
+var
+  IconSize: Integer;
+  ButtonSize: Integer;
+  Icon: TIcon;
+begin
+  IconSize := MulDiv(30, CurrentPPI, 96);
+  // Button and icon have the same size; the glyph is centered (Margin -1).
+  ButtonSize := IconSize;
+  FSettingsImages := TImageList.Create(Self);
+  FSettingsImages.ColorDepth := cd32Bit;
+  FSettingsImages.SetSize(IconSize, IconSize);
+  Icon := TIcon.Create;
+  try
+    Icon.Handle := TFindUnitImageRepository.CreateSettingsIcon(IconSize);
+    if Icon.Handle <> 0 then
+      FSettingsImages.AddIcon(Icon);
+  finally
+    Icon.Free;
+  end;
+
+  FBtnSettings := TSpeedButton.Create(Self);
+  FBtnSettings.Parent := grpOptions;
+  // Bottom-right corner of grpOptions, with the margins of the old 22x22
+  // button (14 from the right, 8 from the bottom), measured on the real
+  // size of the group: fixed coordinates break with the form DPI.
+  FBtnSettings.SetBounds(
+    grpOptions.ClientWidth - MulDiv(14, CurrentPPI, 96) - ButtonSize,
+    grpOptions.ClientHeight - MulDiv(8, CurrentPPI, 96) - ButtonSize,
+    ButtonSize, ButtonSize);
+  FBtnSettings.Anchors := [akRight, akBottom];
+  FBtnSettings.Images := FSettingsImages;
+  FBtnSettings.ImageIndex := 0;
+  // Margin -1 + Layout centers the glyph in the whole button: a TButton
+  // gives the image only what is left after its frame and margins (cut).
+  FBtnSettings.Margin := -1;
+  FBtnSettings.Spacing := 0;
+  FBtnSettings.Flat := True;
+  FBtnSettings.Cursor := crHandPoint;
+  FBtnSettings.Hint := Translation.GetSettingsTitle;
+  FBtnSettings.ShowHint := True;
+  FBtnSettings.OnClick := btnConfigClick;
+end;
+{$ENDIF}
+
+{$IFNDEF FPC}
 procedure TfrmFindUnit.DoShow;
 begin
   inherited;
@@ -549,6 +601,7 @@ begin
   chkSearchProjectFiles.Caption := Translation.GetFormSearchSearchProject;
   ConfigureForm;
 {$IFNDEF FPC}
+  CreateSettingsButton;
   ApplyIDETheme(Self);
 {$ENDIF}
 end;

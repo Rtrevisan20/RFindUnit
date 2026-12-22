@@ -6,6 +6,7 @@ uses
   System.Classes,
   System.Generics.Collections,
   System.UITypes,
+  Winapi.Windows,
 
   HDFindUnit.Model.SVGConsts,
   SVG,
@@ -18,6 +19,8 @@ const
   cSVGColorLight = '#C77700';
   cSVGCheckOkColorDark = '#81C784';
   cSVGCheckOkColorLight = '#2E7D32';
+  cSVGIconColorDark = '#D4D4D4';
+  cSVGIconColorLight = '#404040';
 
 type
   TRfImageType = (girHourGlass,
@@ -53,6 +56,9 @@ type
     class function GetCheckWarningsSVG: TSVG;
     class function GetHourGlassSVG: TSVG;
     class function GetCheckOkSVG: TSVG;
+    // Settings gear (Resources\settings.svg) as an icon with alpha, in a
+    // neutral color for the IDE theme. The caller owns the handle.
+    class function CreateSettingsIcon(Size: Integer): HICON;
   end;
 
 implementation
@@ -61,8 +67,7 @@ uses
   System.SysUtils,
   ToolsAPI,
   Vcl.Graphics,
-  Winapi.GDIPAPI,
-  Winapi.Windows;
+  Winapi.GDIPAPI;
 
 class procedure TFindUnitImageRepository.GetCheckAllOk(var Target: TPngImage);
 begin
@@ -179,6 +184,25 @@ begin
     FSVGCheckOkDark := Dark;
   end;
   Result := FSVGCheckOk;
+end;
+
+class function TFindUnitImageRepository.CreateSettingsIcon(Size: Integer): HICON;
+var
+  Svg: TSVG;
+  Color: string;
+begin
+  if IsDarkTheme then
+    Color := cSVGIconColorDark
+  else
+    Color := cSVGIconColorLight;
+  EnsureGDIPlus;
+  Svg := TSVG.Create;
+  try
+    Svg.LoadFromText(StringReplace(cSVGSettings, '#FFE999', Color, [rfReplaceAll]));
+    Result := Svg.RenderToIcon(Size);
+  finally
+    Svg.Free;
+  end;
 end;
 
 class function TFindUnitImageRepository.GetSVGColorHex: string;
