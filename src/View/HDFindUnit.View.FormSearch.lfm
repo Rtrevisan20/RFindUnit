@@ -30,14 +30,14 @@ object frmFindUnit: TfrmFindUnit
     ParentBackground = False
     TabOrder = 2
     object lblProjectUnitsStatus: TLabel
-      Left = 206
+      Left = 230
       Height = 13
       Top = 23
       Width = 69
       Caption = 'Carregando...'
     end
     object lblLibraryUnitsStatus: TLabel
-      Left = 206
+      Left = 230
       Height = 13
       Top = 46
       Width = 69
@@ -45,23 +45,21 @@ object frmFindUnit: TfrmFindUnit
     end
     object btnRefreshProject: TSpeedButton
       Cursor = crHandPoint
-      Left = 200
+      Left = 224
       Height = 22
       Top = 18
-      Width = 54
+      Width = 64
       Caption = '&Atualizar'
-      Flat = True
       Visible = False
       OnClick = btnRefreshProjectClick
     end
     object btnRefreshLibraryPath: TSpeedButton
       Cursor = crHandPoint
-      Left = 200
+      Left = 224
       Height = 22
       Top = 42
-      Width = 54
+      Width = 64
       Caption = 'At&ualizar'
-      Flat = True
       OnClick = btnRefreshLibraryPathClick
     end
     object chkSearchLibraryPath: TCheckBox
